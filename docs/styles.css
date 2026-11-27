@@ -210,16 +210,6 @@ p {
   background: var(--indigo);
 }
 
-.button--orange {
-  color: var(--indigo);
-  background: var(--orange);
-  box-shadow: 0 12px 28px rgba(255, 134, 0, 0.18);
-}
-
-.button--orange:hover {
-  box-shadow: 0 16px 34px rgba(255, 134, 0, 0.26);
-}
-
 .text-link {
   display: inline-flex;
   align-items: center;
@@ -948,6 +938,7 @@ p {
 .resources-panel {
   position: relative;
   display: grid;
+  align-items: center;
   overflow: hidden;
   padding: 64px;
   border-radius: var(--radius-lg);
@@ -979,7 +970,7 @@ p {
 }
 
 .resources-copy > p:not(.eyebrow) {
-  margin-bottom: 30px;
+  margin-bottom: 0;
   color: rgba(255, 255, 255, 0.66);
 }
 
