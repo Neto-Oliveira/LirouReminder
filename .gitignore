@@ -1,0 +1,23 @@
+# Sistema operacional
+.DS_Store
+Thumbs.db
+
+# Editores
+.vscode/
+.idea/
+*.iml
+
+# Dependências e builds
+node_modules/
+build/
+
+# Flutter e Dart, para o aplicativo
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+
+# Arquivos temporários
+*.log
+*.tmp

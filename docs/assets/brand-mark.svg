@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title id="title">Símbolo LirouReminder</title>
+  <defs>
+    <linearGradient id="bell" x1="21" y1="15" x2="43" y2="41" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#aeb8fe"/>
+      <stop offset="1" stop-color="#758bfd"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="18" fill="#27187e"/>
+  <circle cx="52" cy="12" r="13" fill="#758bfd" opacity=".14"/>
+  <circle cx="10" cy="54" r="11" fill="#aeb8fe" opacity=".08"/>
+  <circle cx="32" cy="12.5" r="2.5" fill="#ff8600"/>
+  <path d="M17 39.5h30c-3.4-3.3-5-7.6-5-13.2C42 19.2 37.9 14 32 14s-10 5.2-10 12.3c0 5.6-1.6 9.9-5 13.2Z" fill="url(#bell)"/>
+  <path d="M19 39.5h26" fill="none" stroke="#aeb8fe" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+  <path d="M27.5 22v11h10" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="rotate(-32 32 47)">
+    <rect x="28.5" y="41.5" width="7" height="13" rx="3.5" fill="#ff8600"/>
+    <path d="M28.5 48h7" fill="none" stroke="#ffffff" stroke-width="1.2" opacity=".75"/>
+  </g>
+</svg>
