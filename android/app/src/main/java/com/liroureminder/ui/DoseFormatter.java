@@ -1,0 +1,87 @@
+package com.liroureminder.ui;
+
+import android.content.Context;
+
+import com.liroureminder.R;
+import com.liroureminder.model.DoseUnit;
+import com.liroureminder.reminders.NextDoseCalculator;
+
+import java.math.BigDecimal;
+import java.text.NumberFormat;
+import java.text.ParsePosition;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
+
+public final class DoseFormatter {
+    private static final Locale PT_BR = new Locale("pt", "BR");
+
+    private DoseFormatter() {
+    }
+
+    public static String formatDose(double dose) {
+        BigDecimal decimal = BigDecimal.valueOf(dose).stripTrailingZeros();
+        NumberFormat format = NumberFormat.getNumberInstance(PT_BR);
+        format.setGroupingUsed(false);
+        format.setMinimumFractionDigits(0);
+        format.setMaximumFractionDigits(Math.max(0, decimal.scale()));
+        return format.format(decimal);
+    }
+
+    public static double parseDose(String value) {
+        String trimmed = value == null ? "" : value.trim();
+        if (trimmed.isEmpty()) {
+            throw new NumberFormatException("Quantidade vazia.");
+        }
+        NumberFormat ptFormat = NumberFormat.getNumberInstance(PT_BR);
+        ptFormat.setGroupingUsed(false);
+        ParsePosition ptPos = new ParsePosition(0);
+        Number ptParsed = ptFormat.parse(trimmed, ptPos);
+        if (ptParsed != null && ptPos.getIndex() == trimmed.length()) {
+            return ptParsed.doubleValue();
+        }
+        NumberFormat defaultFormat = NumberFormat.getNumberInstance(Locale.getDefault());
+        defaultFormat.setGroupingUsed(false);
+        ParsePosition defaultPos = new ParsePosition(0);
+        Number defaultParsed = defaultFormat.parse(trimmed, defaultPos);
+        if (defaultParsed != null && defaultPos.getIndex() == trimmed.length()) {
+            return defaultParsed.doubleValue();
+        }
+        return Double.parseDouble(trimmed.replace(',', '.'));
+    }
+
+    public static String formatDoseWithUnit(Context context, double dose, DoseUnit unit) {
+        return context.getString(
+                R.string.dose_with_unit,
+                formatDose(dose),
+                context.getString(unit.getLabelRes(dose))
+        );
+    }
+
+    public static String formatDateTime(long timestamp) {
+        return new SimpleDateFormat("dd/MM/yyyy HH:mm", PT_BR).format(new Date(timestamp));
+    }
+
+    public static String formatDate(long timestamp) {
+        return new SimpleDateFormat("dd/MM/yyyy", PT_BR).format(new Date(timestamp));
+    }
+
+    public static String formatTime(long timestamp) {
+        return new SimpleDateFormat("HH:mm", PT_BR).format(new Date(timestamp));
+    }
+
+    public static String formatDaysMask(Context context, int daysMask) {
+        String[] labels = context.getResources().getStringArray(R.array.weekday_short_labels);
+        StringBuilder builder = new StringBuilder();
+        for (int day = Calendar.SUNDAY; day <= Calendar.SATURDAY; day++) {
+            if ((daysMask & NextDoseCalculator.dayBit(day)) != 0) {
+                if (builder.length() > 0) {
+                    builder.append(", ");
+                }
+                builder.append(labels[day - Calendar.SUNDAY]);
+            }
+        }
+        return builder.toString();
+    }
+}

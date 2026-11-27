@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="720" viewBox="0 0 640 720" role="img" aria-labelledby="title desc" font-family="Arial, Helvetica, sans-serif">
+  <title id="title">Dashboard do LirouReminder em um smartphone</title>
+  <desc id="desc">Tela ilustrativa com próximo medicamento, horário, ações e rotina do dia.</desc>
+  <defs>
+    <linearGradient id="background" x1="80" y1="30" x2="570" y2="690" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#1b1440"/>
+      <stop offset="1" stop-color="#100b2d"/>
+    </linearGradient>
+    <linearGradient id="mainCard" x1="190" y1="175" x2="450" y2="365" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#27187e"/>
+      <stop offset="1" stop-color="#758bfd"/>
+    </linearGradient>
+    <filter id="phoneShadow" x="-35%" y="-20%" width="170%" height="155%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#050314" flood-opacity=".5"/>
+    </filter>
+    <filter id="cardShadow" x="-35%" y="-35%" width="170%" height="180%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#050314" flood-opacity=".35"/>
+    </filter>
+    <clipPath id="mainClip">
+      <rect x="181" y="165" width="278" height="211" rx="24"/>
+    </clipPath>
+  </defs>
+
+  <rect width="640" height="720" rx="48" fill="url(#background)"/>
+  <path d="M434 0h158c26 0 48 22 48 48v151c-37 22-82 17-110-13-24-26-28-64-51-89-20-22-43-44-45-97Z" fill="#aeb8fe" opacity=".12"/>
+  <circle cx="86" cy="166" r="70" fill="#aeb8fe" opacity=".1"/>
+  <circle cx="552" cy="589" r="60" fill="#ff8600" opacity=".09"/>
+  <path d="M41 587c38-33 86-25 105 12 17 34 2 75-30 91H48c-20-33-24-73-7-103Z" fill="#758bfd" opacity=".12"/>
+  <circle cx="101" cy="97" r="7" fill="#ff8600" opacity=".85"/>
+  <circle cx="559" cy="251" r="6" fill="#758bfd" opacity=".55"/>
+  <circle cx="79" cy="525" r="5" fill="#aeb8fe" opacity=".25"/>
+  <path d="M529 107v22M518 118h22" fill="none" stroke="#758bfd" stroke-width="3" stroke-linecap="round" opacity=".45"/>
+  <path d="M93 384v16M85 392h16" fill="none" stroke="#ff8600" stroke-width="2.5" stroke-linecap="round" opacity=".55"/>
+
+  <g transform="translate(89 191) rotate(-38)" filter="url(#cardShadow)">
+    <rect x="-31" y="-14" width="62" height="28" rx="14" fill="#251d4e"/>
+    <path d="M0-14a14 14 0 0 1 0 28Z" fill="#ff8600"/>
+    <path d="M0-10v20" fill="none" stroke="#aeb8fe" stroke-width="1.5" opacity=".35"/>
+  </g>
+
+  <rect x="145" y="166" width="5" height="65" rx="2.5" fill="#0b0820"/>
+  <rect x="145" y="247" width="5" height="43" rx="2.5" fill="#0b0820"/>
+  <rect x="490" y="203" width="5" height="78" rx="2.5" fill="#0b0820"/>
+  <rect x="150" y="30" width="340" height="660" rx="52" fill="#0b0820" filter="url(#phoneShadow)"/>
+  <rect x="157" y="37" width="326" height="646" rx="46" fill="#758bfd" opacity=".35"/>
+  <rect x="163" y="43" width="314" height="634" rx="42" fill="#171032"/>
+  <rect x="266" y="55" width="108" height="25" rx="12.5" fill="#0b0820"/>
+  <circle cx="352" cy="67.5" r="4" fill="#758bfd" opacity=".55"/>
+
+  <text x="185" y="72" fill="#f1f2f6" font-size="10" font-weight="700">08:00</text>
+  <path d="M423 70v-3M428 70v-5M433 70v-7" fill="none" stroke="#f1f2f6" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M441 65c3-3 7-3 10 0M444 68c1.5-1.5 3.5-1.5 5 0" fill="none" stroke="#f1f2f6" stroke-width="1.3" stroke-linecap="round"/>
+  <rect x="455" y="63" width="12" height="7" rx="2" fill="none" stroke="#f1f2f6" stroke-width="1.2"/>
+  <rect x="457" y="65" width="7" height="3" rx="1" fill="#f1f2f6"/>
+
+  <text x="185" y="122" fill="#f1f2f6" font-size="25" font-weight="700" letter-spacing="-.5">Olá, seu dia</text>
+  <text x="185" y="143" fill="#aeb8fe" font-size="11.5" opacity=".75">Seus cuidados, no seu ritmo.</text>
+  <circle cx="438" cy="119" r="20" fill="#251d4e"/>
+  <path d="M432 120c1.2-1.2 1.7-2.7 1.7-4.8a4.3 4.3 0 0 1 8.6 0c0 2.1.5 3.6 1.7 4.8.5.5.2 1.5-.6 1.5h-10.8c-.8 0-1.1-1-.6-1.5Z" fill="none" stroke="#aeb8fe" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M436 124h4" fill="none" stroke="#ff8600" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="445" cy="107" r="4" fill="#ff8600" stroke="#171032" stroke-width="2"/>
+
+  <rect x="181" y="165" width="278" height="211" rx="24" fill="url(#mainCard)"/>
+  <g clip-path="url(#mainClip)">
+    <circle cx="440" cy="172" r="74" fill="#aeb8fe" opacity=".13"/>
+    <circle cx="453" cy="354" r="52" fill="#27187e" opacity=".12"/>
+    <path d="M173 351c59-39 121-28 179 4 39 21 76 23 117 6v28H173Z" fill="#aeb8fe" opacity=".08"/>
+  </g>
+  <text x="201" y="193" fill="#aeb8fe" font-size="12.5" font-weight="700">Próximo medicamento</text>
+  <g transform="translate(422 188) rotate(-38)">
+    <rect x="-11" y="-5" width="22" height="10" rx="5" fill="none" stroke="#ffffff" stroke-width="1.4" opacity=".8"/>
+    <path d="M0-5v10" fill="none" stroke="#ffffff" stroke-width="1.2" opacity=".8"/>
+  </g>
+  <text x="201" y="232" fill="#ffffff" font-size="25" font-weight="700" letter-spacing="-.4">Vitamina D</text>
+  <text x="201" y="254" fill="#ffffff" font-size="12.5" opacity=".82">1 comprimido · A cada 8 horas</text>
+  <circle cx="209" cy="284" r="9" fill="none" stroke="#aeb8fe" stroke-width="1.6"/>
+  <path d="M209 279v5l3 2" fill="none" stroke="#aeb8fe" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="226" y="293" fill="#ffffff" font-size="26" font-weight="700" letter-spacing=".4">08:00</text>
+  <rect x="201" y="316" width="114" height="42" rx="13" fill="#ff8600"/>
+  <path d="m219 336 4 4 8-9" fill="none" stroke="#27187e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="270" y="342" fill="#27187e" font-size="13" font-weight="700" text-anchor="middle">Tomei</text>
+  <rect x="325" y="316" width="114" height="42" rx="13" fill="#ffffff" fill-opacity=".13" stroke="#ffffff" stroke-opacity=".35"/>
+  <path d="M344 331v10M339 336h10" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" opacity=".9"/>
+  <text x="391" y="342" fill="#ffffff" font-size="13" font-weight="700" text-anchor="middle">Adiar</text>
+
+  <text x="185" y="413" fill="#f1f2f6" font-size="18" font-weight="700">Hoje</text>
+  <text x="439" y="412" fill="#aeb8fe" font-size="10.5" text-anchor="end" opacity=".75">1 de 4 concluídos</text>
+  <rect x="185" y="425" width="254" height="4" rx="2" fill="#aeb8fe" opacity=".25"/>
+  <rect x="185" y="425" width="64" height="4" rx="2" fill="#758bfd"/>
+
+  <rect x="181" y="445" width="278" height="62" rx="17" fill="#251d4e"/>
+  <circle cx="207" cy="476" r="17" fill="#758bfd" opacity=".2"/>
+  <path d="m200 476 5 5 9-10" fill="none" stroke="#aeb8fe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="234" y="473" fill="#f1f2f6" font-size="13.5" font-weight="700">Ômega 3</text>
+  <text x="234" y="492" fill="#aeb8fe" font-size="10.5" opacity=".75">1 cápsula • 08:00</text>
+  <circle cx="435" cy="476" r="13" fill="#758bfd"/>
+  <path d="m429 476 4 4 8-9" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <rect x="181" y="517" width="278" height="62" rx="17" fill="#251d4e"/>
+  <circle cx="207" cy="548" r="17" fill="#ff8600" opacity=".16"/>
+  <g transform="translate(207 548) rotate(-38)">
+    <rect x="-9" y="-4.5" width="18" height="9" rx="4.5" fill="none" stroke="#ff8600" stroke-width="1.6"/>
+    <path d="M0-4.5v9" fill="none" stroke="#ff8600" stroke-width="1.4"/>
+  </g>
+  <text x="234" y="545" fill="#f1f2f6" font-size="13.5" font-weight="700">Complexo B</text>
+  <text x="234" y="564" fill="#aeb8fe" font-size="10.5" opacity=".75">1 comprimido</text>
+  <rect x="404" y="535" width="62" height="26" rx="13" fill="#aeb8fe" opacity=".16"/>
+  <text x="435" y="552" fill="#f1f2f6" font-size="10.5" font-weight="700" text-anchor="middle">12:30</text>
+
+  <rect x="181" y="589" width="278" height="62" rx="17" fill="#251d4e"/>
+  <circle cx="207" cy="620" r="17" fill="#758bfd" opacity=".2"/>
+  <circle cx="207" cy="620" r="8" fill="none" stroke="#758bfd" stroke-width="1.6"/>
+  <path d="M207 615v5l3 2" fill="none" stroke="#758bfd" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="234" y="617" fill="#f1f2f6" font-size="13.5" font-weight="700">Magnésio</text>
+  <text x="234" y="636" fill="#aeb8fe" font-size="10.5" opacity=".75">1 comprimido</text>
+  <rect x="404" y="607" width="62" height="26" rx="13" fill="#aeb8fe" opacity=".16"/>
+  <text x="435" y="624" fill="#f1f2f6" font-size="10.5" font-weight="700" text-anchor="middle">20:00</text>
+  <rect x="276" y="663" width="88" height="4" rx="2" fill="#aeb8fe" opacity=".3"/>
+
+  <g filter="url(#cardShadow)">
+    <rect x="24" y="267" width="150" height="82" rx="20" fill="#251d4e"/>
+    <circle cx="54" cy="298" r="15" fill="#ff8600" opacity=".16"/>
+    <path d="M48 300c1.4-1.4 2-3.2 2-5.5a4 4 0 0 1 8 0c0 2.3.6 4.1 2 5.5.5.5.2 1.5-.6 1.5H48.6c-.8 0-1.1-1-.6-1.5Z" fill="none" stroke="#ff8600" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M52 304h4" fill="none" stroke="#ff8600" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="78" y="296" fill="#f1f2f6" font-size="11" font-weight="700">Lembrete</text>
+    <text x="78" y="315" fill="#aeb8fe" font-size="16" font-weight="700">08:00</text>
+    <text x="43" y="333" fill="#aeb8fe" font-size="9.5" opacity=".75">Na hora certa, sem esquecer</text>
+  </g>
+
+  <g filter="url(#cardShadow)">
+    <rect x="464" y="440" width="152" height="82" rx="20" fill="#251d4e"/>
+    <circle cx="495" cy="470" r="15" fill="#758bfd" opacity=".2"/>
+    <path d="m488 470 5 5 10-11" fill="none" stroke="#aeb8fe" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="519" y="468" fill="#f1f2f6" font-size="11" font-weight="700">Tudo certo</text>
+    <text x="519" y="486" fill="#aeb8fe" font-size="9.5" opacity=".75">Rotina em dia</text>
+    <rect x="484" y="502" width="108" height="4" rx="2" fill="#aeb8fe" opacity=".25"/>
+    <rect x="484" y="502" width="76" height="4" rx="2" fill="#758bfd"/>
+  </g>
+</svg>

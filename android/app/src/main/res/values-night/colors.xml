@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="color_primary">@color/periwinkle</color>
+    <color name="color_on_primary">@color/indigo</color>
+    <color name="color_accent">@color/orange</color>
+    <color name="color_surface">#121019</color>
+    <color name="color_card">#211D31</color>
+    <color name="color_card_stroke">@color/cornflower</color>
+    <color name="color_text_primary">@color/platinum</color>
+    <color name="color_text_secondary">@color/periwinkle</color>
+    <color name="color_error">#FFB4AB</color>
+    <color name="color_status_bar">#121019</color>
+    <color name="color_navigation_bar">#121019</color>
+</resources>

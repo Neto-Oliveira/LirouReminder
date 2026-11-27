@@ -1,0 +1,8 @@
+Primeira versão do LirouReminder.
+
+- Cadastro de medicamentos, dose e unidade;
+- Intervalos em horas, horários fixos, dias específicos e duração opcional;
+- Rotina de hoje e histórico de confirmações e adiamentos;
+- Notificações locais com som exclusivo, vibração e ações Tomei e Adiar 10 min;
+- Edição, pausa e exclusão de rotinas;
+- Modo claro e escuro, sem conta e com dados apenas no aparelho.

@@ -7,9 +7,18 @@ Thumbs.db
 .idea/
 *.iml
 
+# Ferramentas locais de compilação
+.tooling/
+
 # Dependências e builds
 node_modules/
 build/
+.gradle/
+**/build/
+local.properties
+keystore.properties
+*.jks
+*.keystore
 
 # Flutter e Dart, para o aplicativo
 .dart_tool/
@@ -17,6 +26,11 @@ build/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+
+# Pacotes do aplicativo, distribuídos pelo GitHub Releases
+dist/
+*.apk
+*.aab
 
 # Arquivos temporários
 *.log

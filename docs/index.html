@@ -12,6 +12,21 @@
     <meta property="og:url" content="https://neto-oliveira.github.io/LirouReminder/">
     <link rel="canonical" href="https://neto-oliveira.github.io/LirouReminder/">
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <script>
+      (() => {
+        let savedTheme = null;
+        try {
+          savedTheme = localStorage.getItem('liroureminder:theme');
+        } catch {
+          savedTheme = null;
+        }
+        const theme = ['light', 'dark'].includes(savedTheme)
+          ? savedTheme
+          : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#100b2d' : '#27187e';
+      })();
+    </script>
     <link rel="stylesheet" href="styles.css">
     <script src="script.js" defer></script>
     <title>LirouReminder — Lembretes de medicamentos</title>
@@ -26,17 +41,23 @@
           <span class="brand-name">Lirou<span>Reminder</span></span>
         </a>
 
-        <button class="nav-toggle" type="button" aria-label="Abrir menu" aria-controls="primary-navigation" aria-expanded="false" data-menu-button>
-          <img src="assets/icons/menu.svg" width="24" height="24" alt="" data-menu-icon>
-          <img src="assets/icons/close.svg" width="24" height="24" alt="" data-close-icon hidden>
-        </button>
-
         <nav class="navigation" id="primary-navigation" aria-label="Navegação principal" data-navigation>
           <a href="#sobre">O aplicativo</a>
           <a href="#como-funciona">Como funciona</a>
           <a href="#recursos">Recursos</a>
-          <a class="button button--small" href="#primeiro-modulo">Conhecer o projeto</a>
+          <a class="button button--small" href="#download">Baixar APK</a>
         </nav>
+
+        <div class="header-actions">
+          <button class="theme-toggle" type="button" aria-label="Ativar modo noturno" aria-pressed="false" title="Ativar modo noturno" data-theme-toggle>
+            <img src="assets/icons/moon.svg" width="22" height="22" alt="" data-theme-moon>
+            <img src="assets/icons/sun.svg" width="22" height="22" alt="" data-theme-sun hidden>
+          </button>
+          <button class="nav-toggle" type="button" aria-label="Abrir menu" aria-controls="primary-navigation" aria-expanded="false" data-menu-button>
+            <img src="assets/icons/menu.svg" width="24" height="24" alt="" data-menu-icon>
+            <img src="assets/icons/close.svg" width="24" height="24" alt="" data-close-icon hidden>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -57,20 +78,21 @@
               <a class="text-link" href="#como-funciona">Ver como funciona <img src="assets/icons/arrow-right.svg" width="18" height="18" alt=""></a>
             </div>
             <ul class="hero-highlights" aria-label="Destaques do aplicativo">
-              <li><img src="assets/icons/check.svg" width="18" height="18" alt=""> Cadastro simples</li>
-              <li><img src="assets/icons/check.svg" width="18" height="18" alt=""> Lembretes personalizados</li>
-              <li><img src="assets/icons/check.svg" width="18" height="18" alt=""> Rotina em um só lugar</li>
+              <li><img src="assets/icons/check.svg" width="18" height="18" alt=""> Sem cadastro de usuário</li>
+              <li><img src="assets/icons/check.svg" width="18" height="18" alt=""> Intervalos como a cada 8 horas</li>
+              <li><img src="assets/icons/check.svg" width="18" height="18" alt=""> Funciona sem internet</li>
             </ul>
           </div>
 
           <div class="hero-visual">
             <div class="development-badge"><span aria-hidden="true"></span> Em desenvolvimento</div>
-            <img class="hero-preview" src="assets/hero-app.svg" width="640" height="720" alt="Prévia ilustrativa do LirouReminder com próximo medicamento, horário e ações para confirmar ou adiar">
+            <img class="hero-preview theme-light-only" src="assets/hero-app.svg" width="640" height="720" alt="Prévia ilustrativa do LirouReminder no modo claro, com próximo medicamento, horário e ações para confirmar ou adiar">
+            <img class="hero-preview theme-dark-only" src="assets/hero-app-dark.svg" width="640" height="720" alt="Prévia ilustrativa do LirouReminder no modo escuro, com próximo medicamento, horário e ações para confirmar ou adiar">
           </div>
         </div>
         <div class="container hero-note">
           <span class="hero-note-line" aria-hidden="true"></span>
-          <p>Primeiro módulo: <strong>lembretes de medicamentos</strong></p>
+          <p>Primeiro módulo: <strong>lembretes de medicamentos</strong>. Novas áreas de lembrete estão nos planos.</p>
         </div>
       </section>
 
@@ -87,7 +109,7 @@
               <div class="feature-number" aria-hidden="true">01</div>
               <div class="icon-box"><img src="assets/icons/pill.svg" width="28" height="28" alt=""></div>
               <h3>Medicamentos organizados</h3>
-              <p>Reúna nome, quantidade por dose, horários e observações de cada medicamento em um único cadastro.</p>
+              <p>Reúna nome, quantidade por dose, unidade e intervalo de cada medicamento em um cadastro rápido, sem criar conta.</p>
               <span class="feature-detail">Tudo fácil de consultar</span>
             </article>
 
@@ -95,15 +117,15 @@
               <div class="feature-number" aria-hidden="true">02</div>
               <div class="icon-box"><img src="assets/icons/bell.svg" width="28" height="28" alt=""></div>
               <h3>Lembretes no seu ritmo</h3>
-              <p>Configure horários fixos ou informe a cada quanto tempo o lembrete deve se repetir, como a cada 8 horas.</p>
-              <span class="feature-detail">Ações que levam um toque</span>
+              <p>Configure intervalos como a cada 8 horas, horários fixos ou dias específicos da semana, com duração opcional.</p>
+              <span class="feature-detail">Som e vibração característicos</span>
             </article>
 
             <article class="feature-card">
               <div class="feature-number" aria-hidden="true">03</div>
               <div class="icon-box"><img src="assets/icons/calendar.svg" width="28" height="28" alt=""></div>
               <h3>Rotina fácil de acompanhar</h3>
-              <p>Veja o que já foi confirmado, o que está por vir e os próximos horários em uma visão clara do dia.</p>
+              <p>Acompanhe a rotina de hoje com doses previstas, confirmadas ou adiadas e consulte o histórico quando precisar.</p>
               <span class="feature-detail">O próximo passo em destaque</span>
             </article>
           </div>
@@ -125,7 +147,7 @@
               <div class="step-content">
                 <img src="assets/icons/pill.svg" width="24" height="24" alt="">
                 <h3>Cadastre</h3>
-                <p>Informe o medicamento, a quantidade por dose e os horários.</p>
+                <p>Informe o medicamento, a quantidade por dose e a unidade.</p>
               </div>
             </li>
             <li class="step">
@@ -133,7 +155,7 @@
               <div class="step-content">
                 <img src="assets/icons/clock.svg" width="24" height="24" alt="">
                 <h3>Defina a frequência</h3>
-                <p>Escolha horários fixos, dias específicos ou intervalos, como a cada 8 horas.</p>
+                <p>Escolha intervalos em horas, horários fixos ou dias específicos da semana, com duração opcional.</p>
               </div>
             </li>
             <li class="step">
@@ -141,7 +163,7 @@
               <div class="step-content">
                 <img src="assets/icons/bell.svg" width="24" height="24" alt="">
                 <h3>Receba o lembrete</h3>
-                <p>Confirme, adie ou consulte os detalhes diretamente pela notificação.</p>
+                <p>Toque em Tomei ou Adiar 10 min diretamente na notificação, com som e vibração próprios.</p>
               </div>
             </li>
           </ol>
@@ -165,7 +187,7 @@
               </div>
               <div>
                 <span class="principle-icon"><img src="assets/icons/history.svg" width="24" height="24" alt=""></span>
-                <div><h3>Clareza no histórico</h3><p>Uma visão objetiva dos horários e confirmações.</p></div>
+                <div><h3>Clareza no histórico</h3><p>Visão da rotina de hoje e registro das confirmações e dos adiamentos.</p></div>
               </div>
             </div>
           </div>
@@ -190,7 +212,7 @@
               </div>
               <div class="routine-item">
                 <div class="routine-time">20:00</div>
-                <div class="routine-item-info"><strong>Medicamento B</strong><span>10 ml</span></div>
+                <div class="routine-item-info"><strong>Medicamento B</strong><span>10 ml · A cada 12 horas</span></div>
                 <img src="assets/icons/clock.svg" width="20" height="20" alt="Aguardando horário">
               </div>
             </div>
@@ -203,20 +225,52 @@
         <div class="container">
           <div class="resources-panel">
             <div class="resources-copy">
-              <p class="eyebrow eyebrow--light"><span aria-hidden="true"></span> Planejado para o MVP</p>
+              <p class="eyebrow eyebrow--light"><span aria-hidden="true"></span> Na primeira versão</p>
               <h2>O essencial para começar bem.</h2>
-              <p>Uma base focada nos lembretes de medicamentos, pronta para evoluir junto com o projeto.</p>
+              <p>Uma base focada nos lembretes de medicamentos, pronta para receber novas áreas de lembrete, cada uma com notificação e ícone próprios.</p>
               <a class="button button--orange" href="https://github.com/Neto-Oliveira/LirouReminder" target="_blank" rel="noopener noreferrer">
                 Acompanhar no GitHub
                 <img src="assets/icons/arrow-right.svg" width="20" height="20" alt="">
               </a>
             </div>
             <ul class="resource-list">
-              <li><img src="assets/icons/check.svg" width="22" height="22" alt=""><span><strong>Cadastro flexível</strong>Nome, dose, unidade, horários fixos ou intervalos de frequência.</span></li>
-              <li><img src="assets/icons/check.svg" width="22" height="22" alt=""><span><strong>Notificações locais</strong>Lembretes planejados para não depender de internet.</span></li>
-              <li><img src="assets/icons/check.svg" width="22" height="22" alt=""><span><strong>Confirmação e adiamento</strong>Controle rápido sobre cada lembrete recebido.</span></li>
-              <li><img src="assets/icons/shield.svg" width="22" height="22" alt=""><span><strong>Dados no aparelho</strong>Armazenamento local como proposta inicial do projeto.</span></li>
+              <li><img src="assets/icons/check.svg" width="22" height="22" alt=""><span><strong>Cadastro flexível</strong>Nome, dose, unidade (comprimido, cápsula, ml ou gotas), intervalos, horários fixos, dias específicos e duração opcional.</span></li>
+              <li><img src="assets/icons/check.svg" width="22" height="22" alt=""><span><strong>Notificações locais</strong>Som característico e vibração, sem depender de internet.</span></li>
+              <li><img src="assets/icons/check.svg" width="22" height="22" alt=""><span><strong>Tomei e Adiar 10 min</strong>Controle rápido sobre cada lembrete, direto na notificação.</span></li>
+              <li><img src="assets/icons/check.svg" width="22" height="22" alt=""><span><strong>Rotina de hoje e histórico</strong>Veja as doses do dia, consulte o histórico e pause ou retome qualquer rotina.</span></li>
+              <li><img src="assets/icons/shield.svg" width="22" height="22" alt=""><span><strong>Dados no aparelho</strong>Sem conta, anúncios ou rastreamento. Nada é enviado a servidores.</span></li>
             </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section download" id="download">
+        <div class="container">
+          <div class="download-panel">
+            <div class="download-copy">
+              <p class="eyebrow"><span aria-hidden="true"></span> Download para Android</p>
+              <h2>O LirouReminder sempre à mão.</h2>
+              <p>Baixe a versão mais recente do aplicativo e acompanhe as atualizações pelo GitHub. Sem conta e sem cadastro de usuário.</p>
+              <div class="download-actions">
+                <button class="button button--primary download-button" type="button" aria-describedby="download-status" data-download-button disabled>
+                  <img src="assets/icons/download.svg" width="20" height="20" alt="">
+                  <span data-download-label>APK em breve</span>
+                </button>
+                <a class="text-link" href="https://github.com/Neto-Oliveira/LirouReminder/releases" target="_blank" rel="noopener noreferrer" data-release-notes>Ver atualizações</a>
+              </div>
+              <p class="download-status" id="download-status" role="status" aria-live="polite" data-download-status>A primeira versão do APK ainda não foi publicada.</p>
+            </div>
+
+            <aside class="release-card" aria-label="Informações da versão para Android">
+              <span class="release-kicker">VERSÃO PARA ANDROID</span>
+              <strong class="release-version" data-release-version>Em breve</strong>
+              <dl class="release-details">
+                <div><dt>Plataforma</dt><dd>Android 8.0 ou superior</dd></div>
+                <div><dt>Formato</dt><dd>APK</dd></div>
+                <div><dt>Publicação</dt><dd data-release-date>Aguardando versão</dd></div>
+              </dl>
+              <p>A numeração e o download são atualizados automaticamente a cada nova versão pública. Na instalação, o Android pode pedir para permitir apps desta fonte.</p>
+            </aside>
           </div>
         </div>
       </section>
@@ -235,12 +289,13 @@
     <footer class="site-footer">
       <div class="container footer-inner">
         <a class="footer-brand" href="#inicio" aria-label="LirouReminder, voltar ao início">
-          <img src="assets/logo.svg" width="210" height="48" alt="LirouReminder">
+          <img class="theme-light-only" src="assets/logo.svg" width="210" height="48" alt="LirouReminder">
+          <img class="theme-dark-only" src="assets/logo-dark.svg" width="210" height="48" alt="LirouReminder">
         </a>
         <p>Organize horários. Acompanhe sua rotina.</p>
         <div class="footer-bottom">
           <span>© <span data-current-year>2026</span> LirouReminder. Projeto em desenvolvimento.</span>
-          <a href="https://github.com/Neto-Oliveira/LirouReminder" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <div class="footer-links"><a href="privacy.html">Privacidade</a><a href="https://github.com/Neto-Oliveira/LirouReminder" target="_blank" rel="noopener noreferrer">GitHub</a></div>
         </div>
       </div>
     </footer>

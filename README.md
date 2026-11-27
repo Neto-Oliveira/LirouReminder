@@ -2,17 +2,19 @@
 
 Aplicativo móvel para organizar medicamentos, horários e lembretes em uma rotina simples e clara.
 
-> Status: em desenvolvimento. O primeiro módulo será dedicado aos lembretes de medicamentos.
+> Status: em desenvolvimento. O primeiro módulo é dedicado aos lembretes de medicamentos (versão 0.1.0).
 
 ## Sobre o projeto
 
-O LirouReminder permitirá cadastrar medicamentos, definir quantidade por dose e horários, receber notificações e acompanhar a rotina do dia. A experiência está sendo planejada para reduzir atritos, com cadastro objetivo e ações rápidas como **Tomei** e **Adiar**.
+O LirouReminder permite cadastrar medicamentos, definir a quantidade por dose e o intervalo entre as doses, receber notificações e acompanhar a rotina. A experiência foi pensada para reduzir atritos: sem conta, com cadastro objetivo e ações rápidas como **Tomei** e **Adiar 10 min** direto na notificação.
 
 ## Site do projeto
 
 A apresentação oficial fica em `docs/` e é publicada com GitHub Pages:
 
 **[neto-oliveira.github.io/LirouReminder](https://neto-oliveira.github.io/LirouReminder/)**
+
+A política de privacidade está disponível em **[neto-oliveira.github.io/LirouReminder/privacy.html](https://neto-oliveira.github.io/LirouReminder/privacy.html)**.
 
 Para visualizar localmente:
 
@@ -22,17 +24,47 @@ python -m http.server 8000 --directory docs
 
 Depois, acesse `http://localhost:8000`.
 
-## Funcionalidades planejadas para o MVP
+## Funcionalidades da versão 0.1.0
 
-- Cadastro de medicamentos, dose e unidade;
-- Frequência configurável: horários fixos, dias específicos ou intervalos, como a cada 8 horas;
-- Data e horário da primeira dose como referência para calcular os próximos lembretes;
-- Data de início, duração opcional e possibilidade de pausar a rotina;
-- Notificações locais nos horários calculados;
-- Ações para confirmar ou adiar um lembrete;
-- Tela com a rotina do dia e os próximos horários;
-- Histórico das confirmações e dos adiamentos;
-- Armazenamento local, sem exigir conexão para os lembretes.
+- Cadastro de medicamentos com nome, quantidade por dose e unidade (comprimido, cápsula, ml ou gotas);
+- Frequência configurável: intervalos em horas (como a cada 8 horas), horários fixos diários ou dias específicos da semana;
+- Data e horário da primeira dose e duração opcional em dias;
+- Edição, pausa, retomada e exclusão de cada rotina;
+- Seção **Rotina de hoje** com as doses do dia (previstas, confirmadas ou adiadas) e diálogo de **Histórico**;
+- Notificações locais com som característico e vibração;
+- Ações **Tomei** e **Adiar 10 min** diretamente na notificação;
+- Reagendamento automático após reiniciar o aparelho ou alterar data, hora ou fuso;
+- Armazenamento local, sem conta e sem exigir conexão.
+
+## Próximos passos
+
+- Novas áreas de lembrete além de medicamentos, cada uma com notificação e ícone próprios.
+
+## Aplicativo Android
+
+O diretório `android/` contém o aplicativo nativo em Java, sem exigir conta ou login. A primeira versão utiliza armazenamento local para manter os medicamentos e os horários após fechar o aplicativo, notificações locais com som e vibração e temas claro/escuro acompanhando o sistema.
+
+Configuração de build:
+
+- `minSdk 26` e `targetSdk 36`;
+- `versionCode 1` e `versionName 0.1.0`;
+- APK para download direto e AAB para a Play Store;
+- Assinatura de release configurada por `android/keystore.properties`, arquivo ignorado pelo Git;
+- Ferramentas locais em `.tooling/`, também ignoradas pelo Git.
+
+Para executar testes, lint e gerar os pacotes de debug e release:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1 -Configuration all
+```
+
+Somente a compilação de debug:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-android.ps1
+```
+
+Os artefatos de release e seus hashes SHA-256 são copiados para `dist/`. A chave de assinatura e as senhas devem ter backup protegido e nunca ser enviadas ao repositório.
 
 ## Identidade visual
 
@@ -44,18 +76,38 @@ Depois, acesse `http://localhost:8000`.
 | Platinum | `#f1f2f6` | Fundo principal |
 | Princeton Orange | `#ff8600` | Chamadas para ação e pontos de atenção |
 
-Os SVGs da marca, da ilustração e dos ícones estão em `docs/assets/`. Não são utilizadas imagens ou fontes externas no site.
+Os SVGs da marca, das ilustrações e dos ícones estão em `docs/assets/`. Não são utilizadas imagens ou fontes externas no site.
+
+O site possui modo claro e escuro, respeita inicialmente a preferência do sistema e salva a escolha feita pelo usuário no navegador.
+
+## Download e versionamento do APK
+
+A área de download do site consulta a versão pública mais recente do GitHub Releases. Quando uma versão contiver um arquivo com extensão `.apk`, o site exibirá automaticamente:
+
+- Número da versão definido pela tag da release;
+- Data de publicação;
+- Link para as notas da atualização;
+- Botão para baixar o APK anexado.
+
+Enquanto não houver uma release com APK, o botão permanecerá desabilitado com a indicação **APK em breve**. Nenhum arquivo de instalação fictício é disponibilizado.
+
+Para publicar uma atualização, crie uma release no repositório, use uma tag de versão como `v0.1.0`, descreva as novidades e anexe o APK. Não é necessário alterar o HTML a cada atualização. Pacotes `.apk` e `.aab` não devem ser commitados; o canal de distribuição é o GitHub Releases.
 
 ## Estrutura
 
 ```text
 .
+├── android/             # Aplicativo Android nativo
 ├── docs/
-│   ├── assets/          # Marca, ilustração e ícones SVG
-│   ├── index.html       # Página de apresentação
-│   ├── styles.css       # Estilos responsivos
-│   ├── script.js        # Navegação móvel e detalhes de interface
+│   ├── assets/          # Marca, ilustrações e ícones SVG
+│   ├── index.html       # Página de apresentação e download
+│   ├── privacy.html     # Política de privacidade
+│   ├── styles.css       # Temas claro/escuro e estilos responsivos
+│   ├── script.js        # Tema, navegação e versões do APK
 │   └── .nojekyll
+├── playstore/           # Textos, checklist e recursos da loja
+├── scripts/
+│   └── build-android.ps1
 └── README.md
 ```
 

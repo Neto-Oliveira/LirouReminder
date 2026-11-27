@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="indigo">#27187E</color>
+    <color name="cornflower">#758BFD</color>
+    <color name="periwinkle">#AEB8FE</color>
+    <color name="platinum">#F1F2F6</color>
+    <color name="orange">#FF8600</color>
+
+    <color name="color_primary">@color/indigo</color>
+    <color name="color_on_primary">@color/platinum</color>
+    <color name="color_accent">@color/orange</color>
+    <color name="color_surface">@color/platinum</color>
+    <color name="color_card">#FFFFFFFF</color>
+    <color name="color_card_stroke">@color/periwinkle</color>
+    <color name="color_text_primary">#211D31</color>
+    <color name="color_text_secondary">#514C63</color>
+    <color name="color_error">#B3261E</color>
+    <color name="color_status_bar">@color/platinum</color>
+    <color name="color_navigation_bar">@color/indigo</color>
+</resources>
