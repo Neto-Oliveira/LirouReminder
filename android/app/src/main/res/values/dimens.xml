@@ -5,7 +5,6 @@
     <dimen name="space_m">16dp</dimen>
     <dimen name="space_l">24dp</dimen>
     <dimen name="space_xl">32dp</dimen>
-    <dimen name="brand_icon_size">52dp</dimen>
-    <dimen name="card_corner_radius">16dp</dimen>
-    <dimen name="card_stroke_width">1dp</dimen>
+    <dimen name="card_corner_radius">18dp</dimen>
+    <dimen name="hero_corner_radius">24dp</dimen>
 </resources>

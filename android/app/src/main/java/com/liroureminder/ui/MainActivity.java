@@ -6,19 +6,26 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.util.TypedValue;
 import android.view.DisplayCutout;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowInsets;
-import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -27,13 +34,13 @@ import com.liroureminder.R;
 import com.liroureminder.data.MedicationRepository;
 import com.liroureminder.model.DoseLogEntry;
 import com.liroureminder.model.DoseOccurrence;
-import com.liroureminder.model.LogSummary;
 import com.liroureminder.model.LogType;
 import com.liroureminder.model.Medication;
 import com.liroureminder.model.OccurrenceState;
 import com.liroureminder.model.PendingSnooze;
 import com.liroureminder.model.ScheduleType;
 import com.liroureminder.receivers.SystemEventsReceiver;
+import com.liroureminder.reminders.HomeScheduleHelper;
 import com.liroureminder.reminders.MedicationAlarmScheduler;
 import com.liroureminder.reminders.MedicationNotifier;
 import com.liroureminder.reminders.NextDoseCalculator;
@@ -56,12 +63,32 @@ public final class MainActivity extends Activity {
     private MedicationRepository repository;
     private MedicationAlarmScheduler alarmScheduler;
     private MedicationNotifier notifier;
+
     private LinearLayout statusContainer;
-    private LinearLayout todayList;
+    private View heroActiveContent;
+    private View heroEmptyContent;
+    private ImageView heroEmptyIcon;
+    private TextView heroEmptyTitle;
+    private TextView heroEmptySubtitle;
+    private View heroEmptyCta;
+    private TextView heroMedName;
+    private TextView heroMedMeta;
+    private TextView heroTime;
+    private TextView heroDayBadge;
+    private View heroBtnTaken;
+    private View heroBtnSnooze;
+
+    private TextView todayProgressText;
+    private ProgressBar todayProgressBar;
     private TextView todayEmptyView;
+    private LinearLayout todayList;
+
+    private TextView medicationsCountText;
+    private TextView emptyMedicationsView;
     private LinearLayout medicationList;
-    private TextView emptyView;
-    private TextView logSummaryView;
+    private View fabAdd;
+
+    private HomeScheduleHelper.HeroDose currentHeroDose;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,7 +97,9 @@ public final class MainActivity extends Activity {
         alarmScheduler = new MedicationAlarmScheduler(this);
         notifier = new MedicationNotifier(this);
         notifier.createChannel();
-        setContentView(createContentView());
+        setContentView(R.layout.activity_main);
+        bindViews();
+        applySystemBarInsets();
         requestNotificationPermissionIfNeeded();
     }
 
@@ -78,17 +107,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updatePermissionWarnings();
-        reloadMedications();
-        ReminderExecution.execute(() -> {
-            synchronized (ReminderExecution.LOCK) {
-                SystemEventsReceiver.reconcile(getApplicationContext(), ReconcileReason.RESUME);
-            }
-            runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) {
-                    reloadMedications();
-                }
-            });
-        });
+        reloadScreenAsync(true);
     }
 
     @Override
@@ -97,125 +116,64 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    private View createContentView() {
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(getColor(R.color.color_surface));
-        applySystemBarInsets(root);
+    private void bindViews() {
+        ImageButton historyBtn = findViewById(R.id.btn_history);
+        historyBtn.setOnClickListener(v -> showHistoryDialog());
 
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.setFillViewport(true);
-        root.addView(scrollView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ));
+        statusContainer = findViewById(R.id.status_container);
+        heroActiveContent = findViewById(R.id.hero_active_content);
+        heroEmptyContent = findViewById(R.id.hero_empty_content);
+        heroEmptyIcon = findViewById(R.id.hero_empty_icon);
+        heroEmptyTitle = findViewById(R.id.hero_empty_title);
+        heroEmptySubtitle = findViewById(R.id.hero_empty_subtitle);
+        heroEmptyCta = findViewById(R.id.hero_empty_cta);
+        heroMedName = findViewById(R.id.hero_med_name);
+        heroMedMeta = findViewById(R.id.hero_med_meta);
+        heroTime = findViewById(R.id.hero_time);
+        heroDayBadge = findViewById(R.id.hero_day_badge);
+        heroBtnTaken = findViewById(R.id.hero_btn_taken);
+        heroBtnSnooze = findViewById(R.id.hero_btn_snooze);
 
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int padding = dimension(R.dimen.space_m);
-        content.setPadding(padding, padding, padding, dimension(R.dimen.space_xl));
-        scrollView.addView(content, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
+        todayProgressText = findViewById(R.id.today_progress_text);
+        todayProgressBar = findViewById(R.id.today_progress_bar);
+        todayEmptyView = findViewById(R.id.today_empty_view);
+        todayList = findViewById(R.id.today_list);
 
-        content.addView(createHeader());
-        statusContainer = new LinearLayout(this);
-        statusContainer.setOrientation(LinearLayout.VERTICAL);
-        content.addView(statusContainer, matchWrapParams());
+        medicationsCountText = findViewById(R.id.medications_count_text);
+        emptyMedicationsView = findViewById(R.id.empty_medications_view);
+        medicationList = findViewById(R.id.medication_list);
+        fabAdd = findViewById(R.id.fab_add);
 
-        LinearLayout primaryActions = new LinearLayout(this);
-        primaryActions.setOrientation(LinearLayout.HORIZONTAL);
-        Button addButton = createButton(R.style.Widget_Lirou_Button, R.string.add_medication);
-        addButton.setOnClickListener(view -> showMedicationForm(null));
-        Button historyButton = createButton(
-                R.style.Widget_Lirou_Button_Secondary, R.string.view_history
-        );
-        historyButton.setOnClickListener(view -> showHistoryDialog());
-        LinearLayout.LayoutParams addParams = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f
-        );
-        addParams.rightMargin = dimension(R.dimen.space_s);
-        LinearLayout.LayoutParams historyParams = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        );
-        primaryActions.addView(addButton, addParams);
-        primaryActions.addView(historyButton, historyParams);
-        LinearLayout.LayoutParams actionsRowParams = matchWrapParams();
-        actionsRowParams.topMargin = dimension(R.dimen.space_m);
-        content.addView(primaryActions, actionsRowParams);
-
-        logSummaryView = createText(R.style.TextAppearance_Lirou_Secondary, "");
-        LinearLayout.LayoutParams summaryParams = matchWrapParams();
-        summaryParams.topMargin = dimension(R.dimen.space_s);
-        content.addView(logSummaryView, summaryParams);
-
-        LinearLayout todayCard = createCardContainer();
-        todayCard.addView(createText(
-                R.style.TextAppearance_Lirou_CardTitle, getString(R.string.today_routine_title)
-        ));
-        todayEmptyView = createText(
-                R.style.TextAppearance_Lirou_Secondary, getString(R.string.today_routine_empty)
-        );
-        LinearLayout.LayoutParams todayEmptyParams = matchWrapParams();
-        todayEmptyParams.topMargin = dimension(R.dimen.space_xs);
-        todayCard.addView(todayEmptyView, todayEmptyParams);
-        todayList = new LinearLayout(this);
-        todayList.setOrientation(LinearLayout.VERTICAL);
-        todayCard.addView(todayList, matchWrapParams());
-        LinearLayout.LayoutParams todayCardParams = matchWrapParams();
-        todayCardParams.topMargin = dimension(R.dimen.space_m);
-        content.addView(todayCard, todayCardParams);
-
-        TextView medicationsHeader = createText(
-                R.style.TextAppearance_Lirou_CardTitle, getString(R.string.medications_section_title)
-        );
-        LinearLayout.LayoutParams medHeaderParams = matchWrapParams();
-        medHeaderParams.topMargin = dimension(R.dimen.space_l);
-        content.addView(medicationsHeader, medHeaderParams);
-
-        emptyView = createText(
-                R.style.TextAppearance_Lirou_Body, getString(R.string.empty_medications)
-        );
-        LinearLayout.LayoutParams emptyParams = matchWrapParams();
-        emptyParams.topMargin = dimension(R.dimen.space_s);
-        content.addView(emptyView, emptyParams);
-
-        medicationList = new LinearLayout(this);
-        medicationList.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams listParams = matchWrapParams();
-        listParams.topMargin = dimension(R.dimen.space_xs);
-        content.addView(medicationList, listParams);
-        return root;
+        fabAdd.setOnClickListener(v -> showMedicationForm(null));
+        heroEmptyCta.setOnClickListener(v -> showMedicationForm(null));
+        heroBtnTaken.setOnClickListener(v -> {
+            if (currentHeroDose != null) {
+                markDoseTaken(
+                        currentHeroDose.medication,
+                        currentHeroDose.occurrenceScheduledFor,
+                        currentHeroDose.displayScheduledFor
+                );
+            }
+        });
+        heroBtnSnooze.setOnClickListener(v -> {
+            if (currentHeroDose != null) {
+                snoozeDose(
+                        currentHeroDose.medication,
+                        currentHeroDose.occurrenceScheduledFor,
+                        currentHeroDose.displayScheduledFor
+                );
+            }
+        });
     }
 
-    private View createHeader() {
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    private void applySystemBarInsets() {
+        View root = findViewById(R.id.root_container);
+        View scrollContent = findViewById(R.id.scroll_content);
+        int baseSide = dp(20);
+        int baseTop = dp(18);
+        int baseScrollBottom = dp(104);
+        int baseFabMargin = dp(20);
 
-        ImageView brandIcon = new ImageView(this);
-        brandIcon.setImageResource(R.drawable.ic_brand_mark);
-        brandIcon.setContentDescription(getString(R.string.brand_icon_description));
-        brandIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-        int iconSize = dimension(R.dimen.brand_icon_size);
-        header.addView(brandIcon, new LinearLayout.LayoutParams(iconSize, iconSize));
-
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        titles.addView(createText(
-                R.style.TextAppearance_Lirou_Title, getString(R.string.app_name)
-        ));
-        titles.addView(createText(
-                R.style.TextAppearance_Lirou_Subtitle, getString(R.string.app_subtitle)
-        ));
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        );
-        titleParams.leftMargin = dimension(R.dimen.space_m);
-        header.addView(titles, titleParams);
-        return header;
-    }
-
-    private void applySystemBarInsets(View root) {
         root.setOnApplyWindowInsetsListener((view, windowInsets) -> {
             int left;
             int top;
@@ -243,13 +201,628 @@ public final class MainActivity extends Activity {
                     }
                 }
             }
-            view.setPadding(left, top, right, bottom);
+            scrollContent.setPadding(
+                    baseSide + left, baseTop + top, baseSide + right, baseScrollBottom + bottom
+            );
+            FrameLayout.LayoutParams fabParams = (FrameLayout.LayoutParams) fabAdd.getLayoutParams();
+            fabParams.rightMargin = baseFabMargin + right;
+            fabParams.bottomMargin = baseFabMargin + bottom;
+            fabAdd.setLayoutParams(fabParams);
             return windowInsets;
         });
     }
 
+    private void reloadScreenAsync(boolean reconcileFirst) {
+        ReminderExecution.execute(() -> {
+            ScreenData data;
+            synchronized (ReminderExecution.LOCK) {
+                if (reconcileFirst) {
+                    SystemEventsReceiver.reconcile(getApplicationContext(), ReconcileReason.RESUME);
+                }
+                data = loadScreenDataLocked();
+            }
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    renderScreen(data);
+                }
+            });
+        });
+    }
+
+    private ScreenData loadScreenDataLocked() {
+        long now = System.currentTimeMillis();
+        TimeZone timeZone = TimeZone.getDefault();
+        List<Medication> medications = repository.findAll();
+        Map<Long, PendingSnooze> snoozesByMed = repository.findEarliestPendingSnoozesByMedication();
+        Map<Long, Set<Long>> takenByMed = repository.findTakenOccurrenceTimesFrom(now);
+        HomeScheduleHelper.HeroDose heroDose = HomeScheduleHelper.findNextHeroDose(
+                medications, snoozesByMed, takenByMed, now, timeZone
+        );
+
+        Calendar startOfDay = Calendar.getInstance(timeZone);
+        startOfDay.setTimeInMillis(now);
+        startOfDay.set(Calendar.HOUR_OF_DAY, 0);
+        startOfDay.set(Calendar.MINUTE, 0);
+        startOfDay.set(Calendar.SECOND, 0);
+        startOfDay.set(Calendar.MILLISECOND, 0);
+        long dayStart = startOfDay.getTimeInMillis();
+        Calendar endOfDay = (Calendar) startOfDay.clone();
+        endOfDay.add(Calendar.DAY_OF_MONTH, 1);
+        long dayEnd = endOfDay.getTimeInMillis();
+
+        List<TodayItem> todayItems = new ArrayList<>();
+        int activeCount = 0;
+        for (Medication medication : medications) {
+            if (!medication.isActive()) {
+                continue;
+            }
+            activeCount++;
+            Set<Long> takenTimes = repository.findTakenOccurrenceTimes(
+                    medication.getId(), dayStart, dayEnd
+            );
+            PendingSnooze snooze = snoozesByMed.get(medication.getId());
+            List<Long> times;
+            try {
+                times = NextDoseCalculator.occurrencesForDay(
+                        medication, dayStart, dayEnd, timeZone
+                );
+            } catch (RuntimeException ignored) {
+                continue;
+            }
+            for (long time : times) {
+                boolean taken = takenTimes.contains(time);
+                Long snoozedUntil = (!taken && snooze != null
+                        && snooze.getOccurrenceScheduledFor() == time)
+                        ? snooze.getReminderScheduledFor()
+                        : null;
+                todayItems.add(new TodayItem(medication, time, taken, snoozedUntil));
+            }
+        }
+        Collections.sort(todayItems, Comparator.comparingLong(item -> item.scheduledAt));
+        return new ScreenData(
+                medications, snoozesByMed, takenByMed, heroDose, todayItems, activeCount, now
+        );
+    }
+
+    private void renderScreen(ScreenData data) {
+        renderHero(data);
+        renderTodaySection(data);
+        renderMedicationsSection(data);
+    }
+
+    private void renderHero(ScreenData data) {
+        currentHeroDose = data.heroDose;
+        if (data.heroDose != null) {
+            heroActiveContent.setVisibility(View.VISIBLE);
+            heroEmptyContent.setVisibility(View.GONE);
+
+            Medication med = data.heroDose.medication;
+            heroMedName.setText(med.getName());
+            String doseText = DoseFormatter.formatDoseWithUnit(this, med.getDose(), med.getUnit());
+            heroMedMeta.setText(doseText + " · " + scheduleShortText(med));
+            heroTime.setText(DoseFormatter.formatTime(data.heroDose.displayScheduledFor));
+
+            if (data.heroDose.snoozed) {
+                heroDayBadge.setText(R.string.hero_badge_snoozed);
+                heroDayBadge.setVisibility(View.VISIBLE);
+            } else if (data.heroDose.tomorrow) {
+                heroDayBadge.setText(R.string.hero_badge_tomorrow);
+                heroDayBadge.setVisibility(View.VISIBLE);
+            } else if (!data.heroDose.today) {
+                heroDayBadge.setText(DoseFormatter.formatShortDate(data.heroDose.displayScheduledFor));
+                heroDayBadge.setVisibility(View.VISIBLE);
+            } else {
+                heroDayBadge.setVisibility(View.GONE);
+            }
+            return;
+        }
+
+        heroActiveContent.setVisibility(View.GONE);
+        heroEmptyContent.setVisibility(View.VISIBLE);
+        if (data.medications.isEmpty()) {
+            heroEmptyIcon.setImageResource(R.drawable.ic_pill);
+            heroEmptyTitle.setText(R.string.hero_empty_title);
+            heroEmptySubtitle.setText(R.string.hero_empty_subtitle);
+            heroEmptyCta.setVisibility(View.VISIBLE);
+        } else {
+            heroEmptyIcon.setImageResource(R.drawable.ic_check);
+            heroEmptyTitle.setText(R.string.hero_done_title);
+            heroEmptySubtitle.setText(R.string.hero_done_subtitle);
+            heroEmptyCta.setVisibility(View.GONE);
+        }
+    }
+
+    private void renderTodaySection(ScreenData data) {
+        todayList.removeAllViews();
+        int total = data.todayItems.size();
+        int done = 0;
+        for (TodayItem item : data.todayItems) {
+            if (item.taken) {
+                done++;
+            }
+        }
+        todayProgressText.setText(getString(R.string.today_progress_label, done, total));
+        todayProgressBar.setProgress(total == 0 ? 0 : Math.round((done * 100f) / total));
+        todayEmptyView.setVisibility(total == 0 ? View.VISIBLE : View.GONE);
+
+        boolean nextHighlighted = false;
+        for (int i = 0; i < data.todayItems.size(); i++) {
+            TodayItem item = data.todayItems.get(i);
+            boolean isNextPending = !item.taken && !nextHighlighted;
+            if (isNextPending) {
+                nextHighlighted = true;
+            }
+            View card = createTodayCard(item, isNextPending);
+            LinearLayout.LayoutParams params = matchWrapParams();
+            if (i > 0) {
+                params.topMargin = dp(10);
+            }
+            todayList.addView(card, params);
+        }
+    }
+
+    private View createTodayCard(TodayItem item, boolean isNextPending) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_card);
+        card.setElevation(dp(1));
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+        // Left circular 40dp icon badge
+        boolean warmHighlight = !item.taken && (isNextPending || item.snoozedUntil != null);
+        int iconRes;
+        int iconBgRes;
+        int iconTintRes;
+        if (item.taken) {
+            iconRes = R.drawable.ic_check;
+            iconBgRes = R.color.color_icon_blue_bg;
+            iconTintRes = R.color.cornflower;
+        } else if (warmHighlight) {
+            iconRes = R.drawable.ic_pill;
+            iconBgRes = R.color.color_icon_orange_bg;
+            iconTintRes = R.color.orange;
+        } else {
+            iconRes = R.drawable.ic_clock;
+            iconBgRes = R.color.color_icon_blue_bg;
+            iconTintRes = R.color.cornflower;
+        }
+        card.addView(createCircleIconBadge(dp(40), iconBgRes, iconRes, iconTintRes));
+
+        // Center title + subtitle
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        TextView nameView = new TextView(this);
+        nameView.setTextAppearance(R.style.TextAppearance_Lirou_CardTitle);
+        nameView.setText(item.medication.getName());
+        textCol.addView(nameView, matchWrapParams());
+
+        String doseText = DoseFormatter.formatDoseWithUnit(
+                this, item.medication.getDose(), item.medication.getUnit()
+        );
+        String subtitle;
+        if (item.taken) {
+            subtitle = getString(
+                    R.string.today_subtitle_taken,
+                    doseText,
+                    DoseFormatter.formatTime(item.scheduledAt)
+            );
+        } else if (item.snoozedUntil != null) {
+            subtitle = getString(
+                    R.string.today_subtitle_snoozed,
+                    doseText,
+                    DoseFormatter.formatTime(item.snoozedUntil)
+            );
+        } else {
+            subtitle = doseText;
+        }
+        TextView subView = new TextView(this);
+        subView.setTextAppearance(R.style.TextAppearance_Lirou_Secondary);
+        subView.setText(subtitle);
+        LinearLayout.LayoutParams subParams = matchWrapParams();
+        subParams.topMargin = dp(2);
+        textCol.addView(subView, subParams);
+
+        LinearLayout.LayoutParams centerParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        centerParams.setMarginStart(dp(12));
+        centerParams.setMarginEnd(dp(12));
+        card.addView(textCol, centerParams);
+
+        // Right status indicator
+        if (item.taken) {
+            card.addView(createSolidCheckCircle(dp(32)));
+        } else {
+            long pillTime = item.snoozedUntil != null ? item.snoozedUntil : item.scheduledAt;
+            TextView timePill = new TextView(this);
+            timePill.setText(DoseFormatter.formatTime(pillTime));
+            timePill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            timePill.setTypeface(Typeface.DEFAULT_BOLD);
+            timePill.setTextColor(getColor(R.color.color_pill_text));
+            timePill.setGravity(Gravity.CENTER);
+            timePill.setPadding(dp(12), dp(6), dp(12), dp(6));
+            GradientDrawable pillBg = new GradientDrawable();
+            pillBg.setCornerRadius(dp(999));
+            pillBg.setColor(getColor(R.color.color_pill_bg));
+            timePill.setBackground(pillBg);
+            card.addView(timePill);
+
+            card.setClickable(true);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> showTodayQuickActionDialog(item));
+        }
+        return card;
+    }
+
+    private void renderMedicationsSection(ScreenData data) {
+        medicationList.removeAllViews();
+        medicationsCountText.setText(getResources().getQuantityString(
+                R.plurals.active_medications_count, data.activeCount, data.activeCount
+        ));
+        emptyMedicationsView.setVisibility(data.medications.isEmpty() ? View.VISIBLE : View.GONE);
+
+        for (int i = 0; i < data.medications.size(); i++) {
+            Medication medication = data.medications.get(i);
+            View card = createMedicationCard(
+                    medication,
+                    data.snoozesByMed.get(medication.getId()),
+                    data.takenByMed.get(medication.getId()),
+                    data.now
+            );
+            LinearLayout.LayoutParams params = matchWrapParams();
+            if (i > 0) {
+                params.topMargin = dp(12);
+            }
+            medicationList.addView(card, params);
+        }
+    }
+
+    private View createMedicationCard(
+            Medication medication, PendingSnooze pendingSnooze, Set<Long> takenTimes, long now
+    ) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_card);
+        card.setElevation(dp(1));
+        card.setPadding(dp(16), dp(16), dp(16), dp(14));
+
+        // Top row: circular pill icon + name + status badge
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.CENTER_VERTICAL);
+
+        topRow.addView(createCircleIconBadge(
+                dp(40),
+                medication.isActive() ? R.color.color_icon_blue_bg : R.color.color_badge_paused_bg,
+                R.drawable.ic_pill,
+                medication.isActive() ? R.color.cornflower : R.color.color_text_secondary
+        ));
+
+        LinearLayout infoCol = new LinearLayout(this);
+        infoCol.setOrientation(LinearLayout.VERTICAL);
+        TextView nameView = new TextView(this);
+        nameView.setTextAppearance(R.style.TextAppearance_Lirou_CardTitle);
+        nameView.setText(medication.getName());
+        infoCol.addView(nameView, matchWrapParams());
+
+        StringBuilder meta = new StringBuilder();
+        meta.append(DoseFormatter.formatDoseWithUnit(
+                this, medication.getDose(), medication.getUnit()
+        ));
+        meta.append(" · ").append(scheduleShortText(medication));
+        if (medication.getDurationDays() != null) {
+            meta.append(" · ").append(getResources().getQuantityString(
+                    R.plurals.duration_days_short,
+                    medication.getDurationDays(),
+                    medication.getDurationDays()
+            ));
+        }
+        TextView metaView = new TextView(this);
+        metaView.setTextAppearance(R.style.TextAppearance_Lirou_Secondary);
+        metaView.setText(meta.toString());
+        LinearLayout.LayoutParams metaParams = matchWrapParams();
+        metaParams.topMargin = dp(2);
+        infoCol.addView(metaView, metaParams);
+
+        LinearLayout.LayoutParams infoParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        infoParams.setMarginStart(dp(12));
+        infoParams.setMarginEnd(dp(8));
+        topRow.addView(infoCol, infoParams);
+
+        TextView badge = new TextView(this);
+        badge.setText(medication.isActive() ? R.string.active : R.string.paused);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setPadding(dp(10), dp(4), dp(10), dp(4));
+        GradientDrawable badgeBg = new GradientDrawable();
+        badgeBg.setCornerRadius(dp(999));
+        badgeBg.setColor(getColor(medication.isActive()
+                ? R.color.color_badge_active_bg
+                : R.color.color_badge_paused_bg));
+        badge.setBackground(badgeBg);
+        badge.setTextColor(getColor(medication.isActive()
+                ? R.color.color_badge_active_text
+                : R.color.color_badge_paused_text));
+        topRow.addView(badge);
+        card.addView(topRow, matchWrapParams());
+
+        // Next dose line
+        TextView nextView = new TextView(this);
+        nextView.setTextAppearance(R.style.TextAppearance_Lirou_Secondary);
+        nextView.setText(nextDoseText(medication, pendingSnooze, takenTimes, now));
+        LinearLayout.LayoutParams nextParams = matchWrapParams();
+        nextParams.topMargin = dp(10);
+        card.addView(nextView, nextParams);
+
+        // Subtle pill footer actions (Edit, Pause/Resume, discreet Delete)
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams actionsParams = matchWrapParams();
+        actionsParams.topMargin = dp(12);
+
+        View editBtn = createCardActionPill(
+                R.drawable.ic_edit, getString(R.string.edit), false
+        );
+        editBtn.setOnClickListener(v -> showMedicationForm(medication));
+
+        View pauseBtn = createCardActionPill(
+                medication.isActive() ? R.drawable.ic_pause : R.drawable.ic_play,
+                getString(medication.isActive() ? R.string.pause : R.string.resume),
+                false
+        );
+        pauseBtn.setOnClickListener(v -> toggleActive(medication));
+
+        View deleteBtn = createCardActionPill(
+                R.drawable.ic_trash, getString(R.string.delete), true
+        );
+        deleteBtn.setOnClickListener(v -> confirmDelete(medication));
+
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(
+                0, dp(36), 1f
+        );
+        p1.setMarginEnd(dp(6));
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(
+                0, dp(36), 1f
+        );
+        p2.setMarginEnd(dp(6));
+        LinearLayout.LayoutParams p3 = new LinearLayout.LayoutParams(
+                0, dp(36), 1f
+        );
+        actions.addView(editBtn, p1);
+        actions.addView(pauseBtn, p2);
+        actions.addView(deleteBtn, p3);
+        card.addView(actions, actionsParams);
+
+        return card;
+    }
+
+    private View createCardActionPill(int iconRes, String label, boolean danger) {
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER);
+        pill.setBackgroundResource(danger ? R.drawable.bg_pill_danger : R.drawable.bg_pill_subtle);
+        pill.setClickable(true);
+        pill.setFocusable(true);
+        pill.setPadding(dp(8), 0, dp(8), 0);
+
+        int tint = getColor(danger ? R.color.color_danger : R.color.color_pill_text);
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(tint);
+        int iconSize = dp(15);
+        pill.addView(icon, new LinearLayout.LayoutParams(iconSize, iconSize));
+
+        TextView text = new TextView(this);
+        text.setText(label);
+        text.setAllCaps(false);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        text.setTypeface(Typeface.DEFAULT_BOLD);
+        text.setTextColor(tint);
+        text.setSingleLine(true);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        textParams.setMarginStart(dp(5));
+        pill.addView(text, textParams);
+        return pill;
+    }
+
+    private View createCircleIconBadge(int sizePx, int bgColorRes, int iconRes, int iconTintRes) {
+        FrameLayout circle = new FrameLayout(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(getColor(bgColorRes));
+        circle.setBackground(bg);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setColorFilter(getColor(iconTintRes));
+        int iconSize = Math.round(sizePx * 0.48f);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(iconSize, iconSize);
+        lp.gravity = Gravity.CENTER;
+        circle.addView(icon, lp);
+        circle.setLayoutParams(new LinearLayout.LayoutParams(sizePx, sizePx));
+        return circle;
+    }
+
+    private View createSolidCheckCircle(int sizePx) {
+        FrameLayout circle = new FrameLayout(this);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(getColor(R.color.cornflower));
+        circle.setBackground(bg);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_check);
+        icon.setColorFilter(Color.WHITE);
+        int iconSize = Math.round(sizePx * 0.52f);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(iconSize, iconSize);
+        lp.gravity = Gravity.CENTER;
+        circle.addView(icon, lp);
+        circle.setLayoutParams(new LinearLayout.LayoutParams(sizePx, sizePx));
+        return circle;
+    }
+
+    private String scheduleShortText(Medication medication) {
+        ScheduleType type = medication.getScheduleType();
+        if (type == ScheduleType.FIXED_TIMES) {
+            return getString(R.string.schedule_fixed_short, medication.getFixedTimes());
+        }
+        if (type == ScheduleType.SPECIFIC_DAYS) {
+            return getString(
+                    R.string.schedule_days_short,
+                    DoseFormatter.formatDaysMask(this, medication.getDaysOfWeekMask()),
+                    medication.getFixedTimes()
+            );
+        }
+        return getString(R.string.schedule_interval_short, medication.getIntervalHours());
+    }
+
+    private String nextDoseText(
+            Medication medication, PendingSnooze pendingSnooze, Set<Long> takenTimes, long now
+    ) {
+        if (!medication.isActive()) {
+            return getString(R.string.next_dose_paused);
+        }
+        if (pendingSnooze != null
+                && pendingSnooze.getScheduleRevision() == medication.getScheduleRevision()) {
+            return getString(
+                    R.string.next_dose_snoozed,
+                    DoseFormatter.formatShortDateTime(pendingSnooze.getReminderScheduledFor())
+            );
+        }
+        try {
+            Long next = HomeScheduleHelper.nextPendingOccurrence(
+                    medication, now, TimeZone.getDefault(), takenTimes
+            );
+            if (next == null) {
+                return getString(R.string.next_dose_finished);
+            }
+            return getString(R.string.next_dose, DoseFormatter.formatShortDateTime(next));
+        } catch (ArithmeticException | IllegalArgumentException exception) {
+            return getString(R.string.next_dose_unavailable);
+        }
+    }
+
+    private void markDoseTaken(
+            Medication medication, long occurrenceScheduledFor, long reminderScheduledFor
+    ) {
+        ReminderExecution.execute(() -> {
+            boolean changed;
+            ScreenData data;
+            synchronized (ReminderExecution.LOCK) {
+                changed = HomeScheduleHelper.markTakenFromApp(
+                        repository, alarmScheduler, notifier,
+                        medication, occurrenceScheduledFor, reminderScheduledFor
+                );
+                data = loadScreenDataLocked();
+            }
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    if (changed) {
+                        Toast.makeText(this, R.string.dose_taken_feedback, Toast.LENGTH_SHORT).show();
+                    }
+                    renderScreen(data);
+                }
+            });
+        });
+    }
+
+    private void snoozeDose(
+            Medication medication, long occurrenceScheduledFor, long reminderScheduledFor
+    ) {
+        ReminderExecution.execute(() -> {
+            PendingSnooze pending;
+            ScreenData data;
+            synchronized (ReminderExecution.LOCK) {
+                pending = HomeScheduleHelper.snoozeFromApp(
+                        getApplicationContext(), repository, alarmScheduler, notifier,
+                        medication, occurrenceScheduledFor, reminderScheduledFor
+                );
+                data = loadScreenDataLocked();
+            }
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    if (pending != null) {
+                        Toast.makeText(
+                                this, R.string.dose_snoozed_feedback, Toast.LENGTH_SHORT
+                        ).show();
+                    }
+                    renderScreen(data);
+                }
+            });
+        });
+    }
+
+    private void showTodayQuickActionDialog(TodayItem item) {
+        LinearLayout container = createDialogShell(
+                getString(
+                        R.string.today_quick_action_title,
+                        item.medication.getName(),
+                        DoseFormatter.formatTime(item.scheduledAt)
+                ),
+                getString(R.string.today_quick_action_message)
+        );
+
+        long reminderAt = item.snoozedUntil != null ? item.snoozedUntil : item.scheduledAt;
+
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(container).create();
+        styleDialogWindow(dialog);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams = matchWrapParams();
+        rowParams.topMargin = dp(16);
+
+        TextView takenBtn = createPillDialogButton(
+                getString(R.string.hero_action_taken), R.drawable.bg_hero_btn_orange,
+                getColor(R.color.hero_on_orange)
+        );
+        takenBtn.setOnClickListener(v -> {
+            dialog.dismiss();
+            markDoseTaken(item.medication, item.scheduledAt, reminderAt);
+        });
+
+        TextView snoozeBtn = createPillDialogButton(
+                getString(R.string.hero_action_snooze), R.drawable.bg_pill_subtle,
+                getColor(R.color.color_pill_text)
+        );
+        snoozeBtn.setOnClickListener(v -> {
+            dialog.dismiss();
+            snoozeDose(item.medication, item.scheduledAt, reminderAt);
+        });
+
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        p1.setMarginEnd(dp(6));
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        p2.setMarginStart(dp(6));
+        row.addView(takenBtn, p1);
+        row.addView(snoozeBtn, p2);
+        container.addView(row, rowParams);
+
+        TextView editLink = createPillDialogButton(
+                getString(R.string.edit), R.drawable.bg_pill_subtle,
+                getColor(R.color.color_text_secondary)
+        );
+        editLink.setOnClickListener(v -> {
+            dialog.dismiss();
+            showMedicationForm(item.medication);
+        });
+        LinearLayout.LayoutParams editParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(42)
+        );
+        editParams.topMargin = dp(10);
+        container.addView(editLink, editParams);
+
+        dialog.show();
+    }
+
     private void showMedicationForm(Medication existing) {
         new MedicationFormDialog(this, existing, input -> ReminderExecution.execute(() -> {
+            ScreenData data;
             synchronized (ReminderExecution.LOCK) {
                 Medication medication = input;
                 if (medication.getId() == 0L) {
@@ -264,57 +837,187 @@ public final class MainActivity extends Activity {
                 if (medication.isActive()) {
                     scheduleNext(medication);
                 }
+                data = loadScreenDataLocked();
             }
             runOnUiThread(() -> {
                 if (!isFinishing() && !isDestroyed()) {
                     Toast.makeText(this, R.string.medication_saved, Toast.LENGTH_SHORT).show();
-                    reloadMedications();
+                    renderScreen(data);
                 }
             });
         })).show();
     }
 
     private void showHistoryDialog() {
-        List<DoseLogEntry> logs = repository.findRecentLogs(HISTORY_LIMIT);
+        ReminderExecution.execute(() -> {
+            List<DoseLogEntry> logs;
+            synchronized (ReminderExecution.LOCK) {
+                logs = repository.findRecentLogs(HISTORY_LIMIT);
+            }
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    displayHistoryDialog(logs);
+                }
+            });
+        });
+    }
+
+    private void displayHistoryDialog(List<DoseLogEntry> logs) {
+        LinearLayout outer = createDialogShell(getString(R.string.history_title), null);
+
         ScrollView scrollView = new ScrollView(this);
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        int padding = dimension(R.dimen.space_m);
-        container.setPadding(padding, padding, padding, padding);
-        scrollView.addView(container, new ScrollView.LayoutParams(
+        scrollView.setVerticalScrollBarEnabled(false);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(0, dp(12), 0, dp(8));
+        scrollView.addView(list, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        outer.addView(scrollView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ));
 
         if (logs.isEmpty()) {
-            container.addView(createText(
-                    R.style.TextAppearance_Lirou_Body, getString(R.string.history_empty)
-            ));
+            TextView empty = new TextView(this);
+            empty.setTextAppearance(R.style.TextAppearance_Lirou_Secondary);
+            empty.setText(R.string.history_empty);
+            empty.setPadding(0, dp(8), 0, dp(8));
+            list.addView(empty, matchWrapParams());
         } else {
-            for (DoseLogEntry entry : logs) {
-                String actionLabel = getString(
-                        entry.getType() == LogType.TAKEN
+            for (int i = 0; i < logs.size(); i++) {
+                DoseLogEntry entry = logs.get(i);
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+
+                boolean taken = entry.getType() == LogType.TAKEN;
+                row.addView(createCircleIconBadge(
+                        dp(36),
+                        taken ? R.color.color_icon_blue_bg : R.color.color_icon_orange_bg,
+                        taken ? R.drawable.ic_check : R.drawable.ic_clock,
+                        taken ? R.color.cornflower : R.color.orange
+                ));
+
+                LinearLayout col = new LinearLayout(this);
+                col.setOrientation(LinearLayout.VERTICAL);
+                TextView title = new TextView(this);
+                title.setTextAppearance(R.style.TextAppearance_Lirou_CardTitle);
+                title.setText(entry.getMedicationName());
+                col.addView(title, matchWrapParams());
+
+                TextView meta = new TextView(this);
+                meta.setTextAppearance(R.style.TextAppearance_Lirou_Secondary);
+                meta.setText(getString(
+                        R.string.history_meta_line,
+                        getString(taken
                                 ? R.string.history_action_taken
-                                : R.string.history_action_snoozed
-                );
-                String line = getString(
-                        R.string.history_entry_line,
-                        entry.getMedicationName(),
-                        actionLabel,
-                        DoseFormatter.formatDateTime(entry.getOccurrenceScheduledFor()),
+                                : R.string.history_action_snoozed),
+                        DoseFormatter.formatTime(entry.getOccurrenceScheduledFor()),
                         DoseFormatter.formatDateTime(entry.getLoggedAt())
+                ));
+                col.addView(meta, matchWrapParams());
+
+                LinearLayout.LayoutParams colParams = new LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
                 );
-                TextView row = createText(R.style.TextAppearance_Lirou_Body, line);
-                LinearLayout.LayoutParams params = matchWrapParams();
-                params.bottomMargin = dimension(R.dimen.space_s);
-                container.addView(row, params);
+                colParams.setMarginStart(dp(12));
+                row.addView(col, colParams);
+
+                LinearLayout.LayoutParams rowParams = matchWrapParams();
+                if (i > 0) {
+                    rowParams.topMargin = dp(12);
+                }
+                list.addView(row, rowParams);
             }
         }
 
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.history_title)
-                .setView(scrollView)
-                .setPositiveButton(R.string.close, null)
-                .show();
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(outer).create();
+        styleDialogWindow(dialog);
+
+        TextView closeBtn = createPillDialogButton(
+                getString(R.string.close), R.drawable.bg_pill_subtle,
+                getColor(R.color.color_pill_text)
+        );
+        closeBtn.setOnClickListener(v -> dialog.dismiss());
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(44)
+        );
+        closeParams.topMargin = dp(12);
+        outer.addView(closeBtn, closeParams);
+        dialog.show();
+    }
+
+    private void toggleActive(Medication medication) {
+        boolean active = !medication.isActive();
+        long revision = medication.getScheduleRevision() + 1L;
+        ReminderExecution.execute(() -> {
+            ScreenData data;
+            synchronized (ReminderExecution.LOCK) {
+                cancelMedicationAlarmsAndNotifications(medication.getId());
+                repository.setActiveAndInvalidate(medication.getId(), active, revision);
+                if (active) {
+                    Medication updated = medication.withActive(true).withScheduleRevision(revision);
+                    scheduleNext(updated);
+                }
+                data = loadScreenDataLocked();
+            }
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    renderScreen(data);
+                }
+            });
+        });
+    }
+
+    private void confirmDelete(Medication medication) {
+        LinearLayout outer = createDialogShell(
+                getString(R.string.delete_medication_title),
+                getString(R.string.delete_medication_message, medication.getName())
+        );
+        AlertDialog dialog = new AlertDialog.Builder(this).setView(outer).create();
+        styleDialogWindow(dialog);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rowParams = matchWrapParams();
+        rowParams.topMargin = dp(18);
+
+        TextView cancelBtn = createPillDialogButton(
+                getString(R.string.cancel), R.drawable.bg_pill_subtle,
+                getColor(R.color.color_pill_text)
+        );
+        cancelBtn.setOnClickListener(v -> dialog.dismiss());
+
+        TextView deleteBtn = createPillDialogButton(
+                getString(R.string.delete), R.drawable.bg_pill_danger,
+                getColor(R.color.color_danger)
+        );
+        deleteBtn.setOnClickListener(v -> {
+            dialog.dismiss();
+            ReminderExecution.execute(() -> {
+                ScreenData data;
+                synchronized (ReminderExecution.LOCK) {
+                    cancelMedicationAlarmsAndNotifications(medication.getId());
+                    repository.delete(medication.getId());
+                    data = loadScreenDataLocked();
+                }
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, R.string.medication_deleted, Toast.LENGTH_SHORT).show();
+                        renderScreen(data);
+                    }
+                });
+            });
+        });
+
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        p1.setMarginEnd(dp(6));
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        p2.setMarginStart(dp(6));
+        row.addView(cancelBtn, p1);
+        row.addView(deleteBtn, p2);
+        outer.addView(row, rowParams);
+        dialog.show();
     }
 
     private void scheduleNext(Medication medication) {
@@ -334,301 +1037,120 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void reloadMedications() {
-        List<Medication> medications = repository.findAll();
-        Map<Long, PendingSnooze> snoozesByMed = repository.findEarliestPendingSnoozesByMedication();
-
-        renderTodayRoutine(medications, snoozesByMed);
-
-        medicationList.removeAllViews();
-        emptyView.setVisibility(medications.isEmpty() ? View.VISIBLE : View.GONE);
-        for (Medication medication : medications) {
-            LinearLayout card = createMedicationCard(
-                    medication, snoozesByMed.get(medication.getId())
-            );
-            LinearLayout.LayoutParams params = matchWrapParams();
-            params.topMargin = dimension(R.dimen.space_m);
-            medicationList.addView(card, params);
-        }
-
-        LogSummary summary = repository.getLogSummary();
-        String takenText = getResources().getQuantityString(
-                R.plurals.confirmations_count, summary.getTakenCount(), summary.getTakenCount()
-        );
-        String snoozedText = getResources().getQuantityString(
-                R.plurals.snoozes_count, summary.getSnoozedCount(), summary.getSnoozedCount()
-        );
-        logSummaryView.setText(getString(R.string.log_summary, takenText, snoozedText));
-    }
-
-    private void renderTodayRoutine(
-            List<Medication> medications, Map<Long, PendingSnooze> snoozesByMed
-    ) {
-        todayList.removeAllViews();
-        TimeZone timeZone = TimeZone.getDefault();
-        Calendar startOfDay = Calendar.getInstance(timeZone);
-        startOfDay.set(Calendar.HOUR_OF_DAY, 0);
-        startOfDay.set(Calendar.MINUTE, 0);
-        startOfDay.set(Calendar.SECOND, 0);
-        startOfDay.set(Calendar.MILLISECOND, 0);
-        long dayStart = startOfDay.getTimeInMillis();
-        Calendar endOfDay = (Calendar) startOfDay.clone();
-        endOfDay.add(Calendar.DAY_OF_MONTH, 1);
-        long dayEnd = endOfDay.getTimeInMillis();
-
-        List<TodayItem> items = new ArrayList<>();
-        for (Medication medication : medications) {
-            if (!medication.isActive()) {
-                continue;
-            }
-            Set<Long> takenTimes = repository.findTakenOccurrenceTimes(
-                    medication.getId(), dayStart, dayEnd
-            );
-            PendingSnooze snooze = snoozesByMed.get(medication.getId());
-            List<Long> times;
-            try {
-                times = NextDoseCalculator.occurrencesForDay(
-                        medication, dayStart, dayEnd, timeZone
-                );
-            } catch (RuntimeException ignored) {
-                continue;
-            }
-            for (long time : times) {
-                boolean taken = takenTimes.contains(time);
-                Long snoozedUntil = (!taken && snooze != null
-                        && snooze.getOccurrenceScheduledFor() == time)
-                        ? snooze.getReminderScheduledFor()
-                        : null;
-                items.add(new TodayItem(medication, time, taken, snoozedUntil));
-            }
-        }
-
-        Collections.sort(items, Comparator.comparingLong(item -> item.scheduledAt));
-        todayEmptyView.setVisibility(items.isEmpty() ? View.VISIBLE : View.GONE);
-
-        for (TodayItem item : items) {
-            String doseText = DoseFormatter.formatDoseWithUnit(
-                    this, item.medication.getDose(), item.medication.getUnit()
-            );
-            String title = getString(
-                    R.string.today_item_line,
-                    DoseFormatter.formatTime(item.scheduledAt),
-                    item.medication.getName(),
-                    doseText
-            );
-            String status;
-            if (item.taken) {
-                status = getString(R.string.today_status_taken);
-            } else if (item.snoozedUntil != null) {
-                status = getString(
-                        R.string.today_status_snoozed,
-                        DoseFormatter.formatTime(item.snoozedUntil)
-                );
-            } else {
-                status = getString(R.string.today_status_pending);
-            }
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.addView(createText(R.style.TextAppearance_Lirou_Body, title));
-            row.addView(createText(R.style.TextAppearance_Lirou_Secondary, status));
-            LinearLayout.LayoutParams params = matchWrapParams();
-            params.topMargin = dimension(R.dimen.space_s);
-            todayList.addView(row, params);
-        }
-    }
-
-    private LinearLayout createCardContainer() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(
-                dimension(R.dimen.space_m), dimension(R.dimen.space_m),
-                dimension(R.dimen.space_m), dimension(R.dimen.space_m)
-        );
-        card.setElevation(dimension(R.dimen.space_xs));
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(getColor(R.color.color_card));
-        background.setCornerRadius(getResources().getDimension(R.dimen.card_corner_radius));
-        background.setStroke(
-                dimension(R.dimen.card_stroke_width), getColor(R.color.color_card_stroke)
-        );
-        card.setBackground(background);
-        return card;
-    }
-
-    private LinearLayout createMedicationCard(Medication medication, PendingSnooze pendingSnooze) {
-        LinearLayout card = createCardContainer();
-
-        card.addView(createText(R.style.TextAppearance_Lirou_CardTitle, medication.getName()));
-        card.addView(createText(
-                R.style.TextAppearance_Lirou_Body,
-                getString(
-                        R.string.dose_value,
-                        DoseFormatter.formatDoseWithUnit(
-                                this, medication.getDose(), medication.getUnit()
-                        )
-                )
-        ));
-        card.addView(createText(
-                R.style.TextAppearance_Lirou_Body,
-                scheduleDescription(medication)
-        ));
-        if (medication.getDurationDays() != null) {
-            card.addView(createText(
-                    R.style.TextAppearance_Lirou_Body,
-                    getString(R.string.duration_value, medication.getDurationDays())
-            ));
-        }
-        card.addView(createText(
-                R.style.TextAppearance_Lirou_Body,
-                getString(
-                        R.string.state_value,
-                        getString(medication.isActive() ? R.string.active : R.string.paused)
-                )
-        ));
-        card.addView(createText(
-                R.style.TextAppearance_Lirou_Secondary, nextDoseText(medication, pendingSnooze)
-        ));
-
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        Button editButton = createButton(R.style.Widget_Lirou_Button, R.string.edit);
-        editButton.setOnClickListener(view -> showMedicationForm(medication));
-        Button pauseButton = createButton(
-                R.style.Widget_Lirou_Button,
-                medication.isActive() ? R.string.pause : R.string.resume
-        );
-        pauseButton.setOnClickListener(view -> toggleActive(medication));
-        Button deleteButton = createButton(R.style.Widget_Lirou_Button_Destructive, R.string.delete);
-        deleteButton.setOnClickListener(view -> confirmDelete(medication));
-
-        actions.addView(editButton, actionParams());
-        actions.addView(pauseButton, actionParams());
-        actions.addView(deleteButton, actionParams());
-        LinearLayout.LayoutParams actionsParams = matchWrapParams();
-        actionsParams.topMargin = dimension(R.dimen.space_s);
-        card.addView(actions, actionsParams);
-        return card;
-    }
-
-    private String scheduleDescription(Medication medication) {
-        ScheduleType type = medication.getScheduleType();
-        if (type == ScheduleType.FIXED_TIMES) {
-            return getString(R.string.fixed_times_value, medication.getFixedTimes());
-        }
-        if (type == ScheduleType.SPECIFIC_DAYS) {
-            return getString(
-                    R.string.specific_days_value,
-                    DoseFormatter.formatDaysMask(this, medication.getDaysOfWeekMask()),
-                    medication.getFixedTimes()
-            );
-        }
-        return getString(R.string.interval_value, medication.getIntervalHours());
-    }
-
-    private String nextDoseText(Medication medication, PendingSnooze pendingSnooze) {
-        if (!medication.isActive()) {
-            return getString(R.string.next_dose_paused);
-        }
-        if (pendingSnooze != null
-                && pendingSnooze.getScheduleRevision() == medication.getScheduleRevision()) {
-            return getString(
-                    R.string.next_dose_snoozed,
-                    DoseFormatter.formatDateTime(pendingSnooze.getReminderScheduledFor())
-            );
-        }
-        try {
-            Long next = NextDoseCalculator.nextOccurrence(
-                    medication, System.currentTimeMillis(), TimeZone.getDefault()
-            );
-            if (next == null) {
-                return getString(R.string.next_dose_finished);
-            }
-            return getString(R.string.next_dose, DoseFormatter.formatDateTime(next));
-        } catch (ArithmeticException | IllegalArgumentException exception) {
-            return getString(R.string.next_dose_unavailable);
-        }
-    }
-
-    private void toggleActive(Medication medication) {
-        boolean active = !medication.isActive();
-        long revision = medication.getScheduleRevision() + 1L;
-        ReminderExecution.execute(() -> {
-            synchronized (ReminderExecution.LOCK) {
-                cancelMedicationAlarmsAndNotifications(medication.getId());
-                repository.setActiveAndInvalidate(medication.getId(), active, revision);
-                if (active) {
-                    Medication updated = medication.withActive(true).withScheduleRevision(revision);
-                    scheduleNext(updated);
-                }
-            }
-            runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) {
-                    reloadMedications();
-                }
-            });
-        });
-    }
-
-    private void confirmDelete(Medication medication) {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.delete_medication_title)
-                .setMessage(getString(R.string.delete_medication_message, medication.getName()))
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete, (dialog, which) ->
-                        ReminderExecution.execute(() -> {
-                            synchronized (ReminderExecution.LOCK) {
-                                cancelMedicationAlarmsAndNotifications(medication.getId());
-                                repository.delete(medication.getId());
-                            }
-                            runOnUiThread(() -> {
-                                if (!isFinishing() && !isDestroyed()) {
-                                    Toast.makeText(
-                                            this, R.string.medication_deleted, Toast.LENGTH_SHORT
-                                    ).show();
-                                    reloadMedications();
-                                }
-                            });
-                        }))
-                .show();
-    }
-
     private void updatePermissionWarnings() {
         statusContainer.removeAllViews();
         boolean appAllowed = areAppNotificationsAllowed();
         if (!appAllowed) {
-            addPermissionWarning(
+            addPermissionBanner(
                     R.string.notification_permission_warning,
                     R.string.open_notification_settings,
                     this::openNotificationSettings
             );
         } else if (!notifier.isChannelEnabled()) {
-            addPermissionWarning(
+            addPermissionBanner(
                     R.string.notification_channel_warning,
                     R.string.open_channel_settings,
                     this::openChannelSettings
             );
         }
         if (!alarmScheduler.canScheduleExactAlarms()) {
-            addPermissionWarning(
+            addPermissionBanner(
                     R.string.exact_alarm_warning,
                     R.string.request_exact_alarm,
                     this::openExactAlarmSettings
             );
         }
+        statusContainer.setVisibility(
+                statusContainer.getChildCount() > 0 ? View.VISIBLE : View.GONE
+        );
     }
 
-    private void addPermissionWarning(int messageRes, int actionRes, Runnable action) {
-        TextView warning = createText(R.style.TextAppearance_Lirou_Body, getString(messageRes));
-        warning.setTextColor(getColor(R.color.color_error));
-        LinearLayout.LayoutParams warningParams = matchWrapParams();
-        warningParams.topMargin = dimension(R.dimen.space_m);
-        statusContainer.addView(warning, warningParams);
-        Button button = createButton(R.style.Widget_Lirou_Button, actionRes);
-        button.setOnClickListener(view -> action.run());
-        LinearLayout.LayoutParams buttonParams = matchWrapParams();
-        buttonParams.topMargin = dimension(R.dimen.space_xs);
-        statusContainer.addView(button, buttonParams);
+    private void addPermissionBanner(int messageRes, int actionRes, Runnable action) {
+        LinearLayout banner = new LinearLayout(this);
+        banner.setOrientation(LinearLayout.HORIZONTAL);
+        banner.setGravity(Gravity.CENTER_VERTICAL);
+        banner.setBackgroundResource(R.drawable.bg_card);
+        banner.setPadding(dp(12), dp(12), dp(12), dp(12));
+
+        banner.addView(createCircleIconBadge(
+                dp(34), R.color.color_icon_orange_bg, R.drawable.ic_bell, R.color.orange
+        ));
+
+        TextView msg = new TextView(this);
+        msg.setText(messageRes);
+        msg.setTextColor(getColor(R.color.color_text_primary));
+        msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        LinearLayout.LayoutParams msgParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        );
+        msgParams.setMarginStart(dp(10));
+        msgParams.setMarginEnd(dp(8));
+        banner.addView(msg, msgParams);
+
+        TextView actionBtn = new TextView(this);
+        actionBtn.setText(actionRes);
+        actionBtn.setAllCaps(false);
+        actionBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        actionBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        actionBtn.setTextColor(getColor(R.color.color_pill_text));
+        actionBtn.setBackgroundResource(R.drawable.bg_pill_subtle);
+        actionBtn.setPadding(dp(12), dp(7), dp(12), dp(7));
+        actionBtn.setClickable(true);
+        actionBtn.setFocusable(true);
+        actionBtn.setOnClickListener(v -> action.run());
+        banner.addView(actionBtn);
+
+        LinearLayout.LayoutParams params = matchWrapParams();
+        if (statusContainer.getChildCount() > 0) {
+            params.topMargin = dp(8);
+        }
+        statusContainer.addView(banner, params);
+    }
+
+    private LinearLayout createDialogShell(String titleText, String messageText) {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundResource(R.drawable.bg_dialog);
+        int pad = dp(20);
+        outer.setPadding(pad, pad, pad, pad);
+
+        TextView title = new TextView(this);
+        title.setText(titleText);
+        title.setTextColor(getColor(R.color.color_text_primary));
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        outer.addView(title, matchWrapParams());
+
+        if (messageText != null) {
+            TextView message = new TextView(this);
+            message.setText(messageText);
+            message.setTextAppearance(R.style.TextAppearance_Lirou_Secondary);
+            LinearLayout.LayoutParams msgParams = matchWrapParams();
+            msgParams.topMargin = dp(8);
+            outer.addView(message, msgParams);
+        }
+        return outer;
+    }
+
+    private TextView createPillDialogButton(String text, int bgRes, int textColor) {
+        TextView btn = new TextView(this);
+        btn.setText(text);
+        btn.setAllCaps(false);
+        btn.setGravity(Gravity.CENTER);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setBackgroundResource(bgRes);
+        btn.setTextColor(textColor);
+        btn.setClickable(true);
+        btn.setFocusable(true);
+        return btn;
+    }
+
+    private static void styleDialogWindow(AlertDialog dialog) {
+        Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+        }
     }
 
     private boolean areAppNotificationsAllowed() {
@@ -705,35 +1227,16 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private TextView createText(int appearanceRes, CharSequence text) {
-        TextView view = new TextView(this);
-        view.setTextAppearance(appearanceRes);
-        view.setText(text);
-        return view;
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()
+        ));
     }
 
-    private Button createButton(int styleRes, int textRes) {
-        Button button = new Button(this, null, 0, styleRes);
-        button.setText(textRes);
-        return button;
-    }
-
-    private LinearLayout.LayoutParams actionParams() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-        );
-        params.setMargins(dimension(R.dimen.space_xs), 0, dimension(R.dimen.space_xs), 0);
-        return params;
-    }
-
-    private LinearLayout.LayoutParams matchWrapParams() {
+    private static LinearLayout.LayoutParams matchWrapParams() {
         return new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         );
-    }
-
-    private int dimension(int dimenRes) {
-        return getResources().getDimensionPixelSize(dimenRes);
     }
 
     private static final class TodayItem {
@@ -747,6 +1250,34 @@ public final class MainActivity extends Activity {
             this.scheduledAt = scheduledAt;
             this.taken = taken;
             this.snoozedUntil = snoozedUntil;
+        }
+    }
+
+    private static final class ScreenData {
+        final List<Medication> medications;
+        final Map<Long, PendingSnooze> snoozesByMed;
+        final Map<Long, Set<Long>> takenByMed;
+        final HomeScheduleHelper.HeroDose heroDose;
+        final List<TodayItem> todayItems;
+        final int activeCount;
+        final long now;
+
+        ScreenData(
+                List<Medication> medications,
+                Map<Long, PendingSnooze> snoozesByMed,
+                Map<Long, Set<Long>> takenByMed,
+                HomeScheduleHelper.HeroDose heroDose,
+                List<TodayItem> todayItems,
+                int activeCount,
+                long now
+        ) {
+            this.medications = medications;
+            this.snoozesByMed = snoozesByMed;
+            this.takenByMed = takenByMed;
+            this.heroDose = heroDose;
+            this.todayItems = todayItems;
+            this.activeCount = activeCount;
+            this.now = now;
         }
     }
 }

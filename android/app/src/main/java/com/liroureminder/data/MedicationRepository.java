@@ -164,6 +164,28 @@ public final class MedicationRepository implements AutoCloseable {
         return result;
     }
 
+    public Map<Long, Set<Long>> findTakenOccurrenceTimesFrom(long fromMillis) {
+        Map<Long, Set<Long>> result = new HashMap<>();
+        try (Cursor cursor = database.getReadableDatabase().query(
+                "dose_occurrences",
+                new String[]{"medication_id", "occurrence_scheduled_for"},
+                "state = 'TAKEN' AND occurrence_scheduled_for > ?",
+                new String[]{String.valueOf(fromMillis)},
+                null, null, null
+        )) {
+            while (cursor.moveToNext()) {
+                long medId = cursor.getLong(0);
+                Set<Long> set = result.get(medId);
+                if (set == null) {
+                    set = new HashSet<>();
+                    result.put(medId, set);
+                }
+                set.add(cursor.getLong(1));
+            }
+        }
+        return result;
+    }
+
     public List<Medication> findActive() {
         return findMedications("active = 1", null, "name COLLATE NOCASE");
     }

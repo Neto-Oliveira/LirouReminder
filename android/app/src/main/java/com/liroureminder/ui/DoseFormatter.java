@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.liroureminder.R;
 import com.liroureminder.model.DoseUnit;
+import com.liroureminder.model.Medication;
 import com.liroureminder.reminders.NextDoseCalculator;
 
 import java.math.BigDecimal;
@@ -16,6 +17,15 @@ import java.util.Locale;
 
 public final class DoseFormatter {
     private static final Locale PT_BR = new Locale("pt", "BR");
+    private static final int WEEKDAYS_MASK =
+            NextDoseCalculator.dayBit(Calendar.MONDAY)
+                    | NextDoseCalculator.dayBit(Calendar.TUESDAY)
+                    | NextDoseCalculator.dayBit(Calendar.WEDNESDAY)
+                    | NextDoseCalculator.dayBit(Calendar.THURSDAY)
+                    | NextDoseCalculator.dayBit(Calendar.FRIDAY);
+    private static final int WEEKEND_MASK =
+            NextDoseCalculator.dayBit(Calendar.SATURDAY)
+                    | NextDoseCalculator.dayBit(Calendar.SUNDAY);
 
     private DoseFormatter() {
     }
@@ -63,6 +73,14 @@ public final class DoseFormatter {
         return new SimpleDateFormat("dd/MM/yyyy HH:mm", PT_BR).format(new Date(timestamp));
     }
 
+    public static String formatShortDateTime(long timestamp) {
+        return new SimpleDateFormat("dd/MM 'às' HH:mm", PT_BR).format(new Date(timestamp));
+    }
+
+    public static String formatShortDate(long timestamp) {
+        return new SimpleDateFormat("dd/MM", PT_BR).format(new Date(timestamp));
+    }
+
     public static String formatDate(long timestamp) {
         return new SimpleDateFormat("dd/MM/yyyy", PT_BR).format(new Date(timestamp));
     }
@@ -72,10 +90,20 @@ public final class DoseFormatter {
     }
 
     public static String formatDaysMask(Context context, int daysMask) {
+        int cleanMask = daysMask & Medication.ALL_DAYS_MASK;
+        if (cleanMask == Medication.ALL_DAYS_MASK) {
+            return context.getString(R.string.days_everyday);
+        }
+        if (cleanMask == WEEKDAYS_MASK) {
+            return context.getString(R.string.days_weekdays);
+        }
+        if (cleanMask == WEEKEND_MASK) {
+            return context.getString(R.string.days_weekend);
+        }
         String[] labels = context.getResources().getStringArray(R.array.weekday_short_labels);
         StringBuilder builder = new StringBuilder();
         for (int day = Calendar.SUNDAY; day <= Calendar.SATURDAY; day++) {
-            if ((daysMask & NextDoseCalculator.dayBit(day)) != 0) {
+            if ((cleanMask & NextDoseCalculator.dayBit(day)) != 0) {
                 if (builder.length() > 0) {
                     builder.append(", ");
                 }

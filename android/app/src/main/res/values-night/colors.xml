@@ -1,14 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="color_primary">@color/periwinkle</color>
-    <color name="color_on_primary">@color/indigo</color>
+    <color name="color_primary">@color/cornflower</color>
+    <color name="color_on_primary">#13102B</color>
     <color name="color_accent">@color/orange</color>
-    <color name="color_surface">#121019</color>
-    <color name="color_card">#211D31</color>
-    <color name="color_card_stroke">@color/cornflower</color>
+    <color name="color_surface">#13102B</color>
+    <color name="color_card">#1F1C3D</color>
+    <color name="color_card_stroke">#2F2B54</color>
     <color name="color_text_primary">@color/platinum</color>
-    <color name="color_text_secondary">@color/periwinkle</color>
+    <color name="color_text_secondary">#9AA3D9</color>
+    <color name="color_pill_bg">#2B2752</color>
+    <color name="color_pill_text">@color/platinum</color>
+    <color name="color_badge_active_bg">#2B3063</color>
+    <color name="color_badge_active_text">@color/periwinkle</color>
+    <color name="color_badge_paused_bg">#292647</color>
+    <color name="color_badge_paused_text">#9AA3D9</color>
+    <color name="color_icon_blue_bg">#2E3368</color>
+    <color name="color_icon_orange_bg">#3A282D</color>
+    <color name="color_progress_track">#2F2B54</color>
+    <color name="color_input_bg">#171433</color>
+    <color name="color_input_stroke">#353060</color>
+    <color name="color_danger">#EF5350</color>
+    <color name="color_danger_bg">#342032</color>
     <color name="color_error">#FFB4AB</color>
-    <color name="color_status_bar">#121019</color>
-    <color name="color_navigation_bar">#121019</color>
+    <color name="color_status_bar">#13102B</color>
+    <color name="color_navigation_bar">#13102B</color>
 </resources>

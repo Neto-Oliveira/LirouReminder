@@ -1,57 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LirouReminder</string>
-    <string name="app_subtitle">Lembretes de medicação</string>
-    <string name="brand_icon_description">Símbolo do LirouReminder</string>
-    <string name="add_medication">Nova medicação</string>
-    <string name="view_history">Histórico</string>
-    <string name="today_routine_title">Rotina de hoje</string>
-    <string name="today_routine_empty">Nenhum horário previsto para hoje.</string>
-    <string name="medications_section_title">Medicações</string>
-    <string name="empty_medications">Nenhuma medicação cadastrada. Toque em Nova medicação para começar.</string>
-    <string name="log_summary">Resumo: %1$s e %2$s</string>
-    <plurals name="confirmations_count">
-        <item quantity="one">%1$d confirmação</item>
-        <item quantity="other">%1$d confirmações</item>
-    </plurals>
-    <plurals name="snoozes_count">
-        <item quantity="one">%1$d adiamento</item>
-        <item quantity="other">%1$d adiamentos</item>
-    </plurals>
+    <string name="greeting_title">Olá, seu dia</string>
+    <string name="greeting_subtitle">Seus cuidados, no seu ritmo.</string>
+    <string name="history_button_description">Abrir histórico de lembretes</string>
+    <string name="fab_new_medication">Novo</string>
 
-    <string name="today_item_line">%1$s · %2$s (%3$s)</string>
-    <string name="today_status_pending">Prevista</string>
-    <string name="today_status_taken">Confirmada</string>
-    <string name="today_status_snoozed">Adiada para %1$s</string>
+    <string name="hero_next_label">Próximo medicamento</string>
+    <string name="hero_action_taken">Tomei</string>
+    <string name="hero_action_snooze">Adiar</string>
+    <string name="hero_empty_title">Comece sua rotina</string>
+    <string name="hero_empty_subtitle">Cadastre seu primeiro medicamento para receber lembretes na hora certa.</string>
+    <string name="hero_empty_cta">Adicionar medicamento</string>
+    <string name="hero_done_title">Tudo certo</string>
+    <string name="hero_done_subtitle">Rotina em dia. Nenhuma dose pendente no momento.</string>
+    <string name="hero_badge_snoozed">Adiado</string>
+    <string name="hero_badge_tomorrow">Amanhã</string>
+    <string name="dose_taken_feedback">Dose confirmada</string>
+    <string name="dose_snoozed_feedback">Lembrete adiado em 10 min</string>
 
-    <string name="history_title">Histórico de lembretes</string>
+    <string name="today_section_title">Hoje</string>
+    <string name="today_progress_label">%1$d de %2$d concluídos</string>
+    <string name="today_routine_empty">Nenhuma dose prevista para hoje.</string>
+    <string name="today_subtitle_snoozed">%1$s · Adiada para %2$s</string>
+    <string name="today_subtitle_taken">%1$s · %2$s</string>
+    <string name="today_quick_action_title">%1$s (%2$s)</string>
+    <string name="today_quick_action_message">O que deseja fazer com esta dose?</string>
+
+    <string name="medications_section_title">Medicamentos</string>
+    <plurals name="active_medications_count">
+        <item quantity="one">%1$d ativo</item>
+        <item quantity="other">%1$d ativos</item>
+    </plurals>
+    <string name="empty_medications">Nenhum medicamento cadastrado ainda. Toque em Novo para começar.</string>
+
+    <string name="history_title">Histórico</string>
     <string name="history_empty">Nenhuma confirmação ou adiamento registrado ainda.</string>
     <string name="history_action_taken">Confirmado</string>
     <string name="history_action_snoozed">Adiado</string>
-    <string name="history_entry_line">%1$s — %2$s\nDose: %3$s · Registro: %4$s</string>
+    <string name="history_meta_line">%1$s · Dose %2$s · %3$s</string>
     <string name="close">Fechar</string>
 
-    <string name="medication_name_label">Nome da medicação</string>
+    <string name="medication_name_label">Nome do medicamento</string>
     <string name="medication_name_hint">Ex.: Vitamina D</string>
     <string name="dose_label">Quantidade por dose</string>
     <string name="dose_hint">Ex.: 1 ou 2,5</string>
     <string name="unit_label">Unidade</string>
     <string name="schedule_type_label">Frequência</string>
+    <string name="schedule_pill_interval">Intervalo</string>
+    <string name="schedule_pill_fixed">Horários fixos</string>
+    <string name="schedule_pill_days">Dias da semana</string>
     <string name="interval_label">Intervalo em horas</string>
     <string name="interval_hint">Ex.: 8</string>
-    <string name="fixed_times_label">Horários fixos (HH:mm, separados por vírgula)</string>
+    <string name="fixed_times_label">Horários (HH:mm, separados por vírgula)</string>
     <string name="fixed_times_hint">Ex.: 08:00, 14:00, 20:00</string>
     <string name="days_of_week_label">Dias da semana</string>
-    <string name="first_dose_label">Data e hora da primeira dose</string>
+    <string name="first_dose_label">Primeira dose</string>
     <string name="start_date_label">Data de início</string>
     <string name="duration_label">Duração em dias (opcional)</string>
     <string name="duration_hint">Vazio = uso contínuo</string>
-
-    <string-array name="schedule_type_entries">
-        <item>Intervalo em horas</item>
-        <item>Horários fixos diários</item>
-        <item>Dias específicos da semana</item>
-    </string-array>
 
     <string-array name="weekday_short_labels">
         <item>Dom</item>
@@ -63,6 +70,16 @@
         <item>Sáb</item>
     </string-array>
 
+    <string-array name="weekday_initial_labels">
+        <item>D</item>
+        <item>S</item>
+        <item>T</item>
+        <item>Q</item>
+        <item>Q</item>
+        <item>S</item>
+        <item>S</item>
+    </string-array>
+
     <string name="save">Salvar</string>
     <string name="cancel">Cancelar</string>
     <string name="edit">Editar</string>
@@ -71,39 +88,43 @@
     <string name="resume">Retomar</string>
     <string name="active">Ativo</string>
     <string name="paused">Pausado</string>
-    <string name="add_medication_title">Cadastrar medicação</string>
-    <string name="edit_medication_title">Editar medicação</string>
-    <string name="delete_medication_title">Excluir medicação</string>
-    <string name="delete_medication_message">Excluir %1$s? Os alarmes dessa medicação serão cancelados.</string>
-    <string name="medication_saved">Medicação salva</string>
-    <string name="medication_deleted">Medicação excluída</string>
+    <string name="add_medication_title">Novo medicamento</string>
+    <string name="edit_medication_title">Editar medicamento</string>
+    <string name="delete_medication_title">Excluir medicamento</string>
+    <string name="delete_medication_message">Excluir %1$s? Os lembretes futuros serão cancelados.</string>
+    <string name="medication_saved">Medicamento salvo</string>
+    <string name="medication_deleted">Medicamento excluído</string>
     <string name="next_dose">Próxima: %1$s</string>
-    <string name="next_dose_snoozed">Próxima (adiada): %1$s</string>
-    <string name="next_dose_finished">Próxima: duração concluída</string>
-    <string name="next_dose_unavailable">Próxima: horário indisponível</string>
-    <string name="next_dose_paused">Próxima: retoma ao reativar</string>
-    <string name="interval_value">Frequência: a cada %1$d h</string>
-    <string name="fixed_times_value">Frequência: diariamente às %1$s</string>
-    <string name="specific_days_value">Frequência: %1$s às %2$s</string>
-    <string name="duration_value">Duração: %1$d dias</string>
-    <string name="dose_value">Dose: %1$s</string>
+    <string name="next_dose_snoozed">Adiada para %1$s</string>
+    <string name="next_dose_finished">Duração concluída</string>
+    <string name="next_dose_unavailable">Horário indisponível</string>
+    <string name="next_dose_paused">Retoma ao reativar</string>
+    <string name="schedule_interval_short">A cada %1$d h</string>
+    <string name="schedule_fixed_short">Diariamente às %1$s</string>
+    <string name="schedule_days_short">%1$s às %2$s</string>
+    <string name="days_weekdays">Seg a Sex</string>
+    <string name="days_weekend">Sáb e Dom</string>
+    <string name="days_everyday">Todos os dias</string>
+    <plurals name="duration_days_short">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
     <string name="dose_with_unit">%1$s %2$s</string>
-    <string name="state_value">Estado: %1$s</string>
 
-    <string name="error_name_required">Informe o nome da medicação.</string>
-    <string name="error_dose_positive">Informe uma quantidade decimal maior que zero.</string>
+    <string name="error_name_required">Informe o nome do medicamento.</string>
+    <string name="error_dose_positive">Informe uma quantidade maior que zero.</string>
     <string name="error_interval_positive">Informe um intervalo inteiro maior que zero.</string>
     <string name="error_fixed_times_invalid">Informe horários válidos no formato HH:mm (ex.: 08:00, 20:00).</string>
     <string name="error_days_required">Selecione ao menos um dia da semana.</string>
     <string name="error_duration_positive">Informe uma duração inteira maior que zero ou deixe vazio.</string>
     <string name="error_schedule_overflow">A data e a frequência informadas não permitem calcular a próxima dose.</string>
 
-    <string name="notification_permission_warning">As notificações estão desativadas. O cadastro continua disponível, mas os avisos podem não aparecer.</string>
-    <string name="open_notification_settings">Ativar notificações</string>
-    <string name="exact_alarm_warning">Os alarmes exatos não estão permitidos. Nesse modo, os lembretes podem atrasar.</string>
-    <string name="request_exact_alarm">Permitir alarmes exatos</string>
-    <string name="notification_channel_warning">O canal de lembretes de medicação está bloqueado nas configurações do aparelho.</string>
-    <string name="open_channel_settings">Ativar canal de lembretes</string>
+    <string name="notification_permission_warning">Notificações desativadas. Ative para receber avisos na hora certa.</string>
+    <string name="open_notification_settings">Ativar</string>
+    <string name="exact_alarm_warning">Alarmes exatos desativados. Os lembretes podem atrasar.</string>
+    <string name="request_exact_alarm">Permitir</string>
+    <string name="notification_channel_warning">Canal de medicação bloqueado nas configurações.</string>
+    <string name="open_channel_settings">Ativar</string>
     <string name="settings_unavailable">Não foi possível abrir as configurações neste aparelho.</string>
 
     <string name="medication_channel_name">Medicação</string>
