@@ -2,7 +2,7 @@
 
 Aplicativo móvel para organizar medicamentos, horários e lembretes em uma rotina simples e clara.
 
-> Status: em desenvolvimento. O primeiro módulo é dedicado aos lembretes de medicamentos (versão 0.2.0).
+> Status: em desenvolvimento. O primeiro módulo é dedicado aos lembretes de medicamentos (versão 0.3.0).
 
 ## Sobre o projeto
 
@@ -24,10 +24,10 @@ python -m http.server 8000 --directory docs
 
 Depois, acesse `http://localhost:8000`.
 
-## Funcionalidades da versão 0.2.0
+## Funcionalidades da versão 0.3.0
 
 - Cadastro de medicamentos com nome, quantidade por dose e unidade (comprimido, cápsula, ml ou gotas);
-- Frequência configurável: intervalos em horas (como a cada 8 horas), horários fixos diários ou dias específicos da semana;
+- Frequência configurável: intervalos em horas (como a cada 8 horas), horários fixos diários ou por dias (semanal, 1x semana, quinzenal e mensal);
 - Data e horário da primeira dose e duração opcional em dias;
 - Edição, pausa, retomada e exclusão de cada rotina;
 - Seção **Rotina de hoje** com as doses do dia (previstas, confirmadas ou adiadas) e diálogo de **Histórico**;
@@ -47,7 +47,7 @@ O diretório `android/` contém o aplicativo nativo em Java, sem exigir conta ou
 Configuração de build:
 
 - `minSdk 26` e `targetSdk 36`;
-- `versionCode 2` e `versionName 0.2.0`;
+- `versionCode 3` e `versionName 0.3.0`;
 - APK para download direto e AAB para a Play Store;
 - Assinatura de release configurada por `android/keystore.properties`, arquivo ignorado pelo Git;
 - Ferramentas locais em `.tooling/`, também ignoradas pelo Git.

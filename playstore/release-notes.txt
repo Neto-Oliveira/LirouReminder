@@ -1,7 +1,6 @@
-Nova versão 0.2.0 do LirouReminder com interface redesenhada.
+Nova versão 0.3.0 do LirouReminder com mais opções de frequência por dias.
 
-- Visual renovado nos modos claro e escuro, fiel à identidade do projeto;
-- Card "Próximo medicamento" com ações rápidas Tomei e Adiar na tela inicial;
-- Seção Hoje com contador, barra de progresso e cards individuais por dose;
-- Diálogos redesenhados com seleção rápida de unidade, frequência e dias da semana;
-- Histórico acessível no topo e navegação mais limpa, mantendo todos os dados no aparelho.
+- Filtros rápidos na seleção de dias: Semanal, 1x semana, Quinzenal e Mensal;
+- Modo Mensal com seletor de dia do mês e ajuste automático em meses mais curtos;
+- Resumos mais claros nos cards e no próximo medicamento (ex.: 1x/semana, Quinzenal e Mensal);
+- Atualização segura preservando todos os medicamentos e horários já cadastrados no aparelho.

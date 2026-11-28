@@ -8,7 +8,7 @@ APK nativo de lembretes locais de medicação. O aplicativo não possui conta, l
 - `minSdk 26`, `compileSdk 36` e `targetSdk 36`.
 - Android Gradle Plugin 8.10.0 e Gradle 8.11.1.
 - Namespace e application ID `com.liroureminder`.
-- Versão atual `versionCode 2` e `versionName 0.2.0`.
+- Versão atual `versionCode 3` e `versionName 0.3.0`.
 - Modo claro e escuro definidos por `values` e `values-night`, acompanhando a configuração do sistema.
 - Sem permissão `INTERNET`, com `android:allowBackup="false"`, `dataExtractionRules` e `fullBackupContent` bloqueando cópia externa dos dados locais de medicação.
 
