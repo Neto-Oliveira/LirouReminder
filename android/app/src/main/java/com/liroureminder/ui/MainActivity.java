@@ -671,10 +671,35 @@ public final class MainActivity extends Activity {
         if (type == ScheduleType.FIXED_TIMES) {
             return getString(R.string.schedule_fixed_short, medication.getFixedTimes());
         }
+        if (type == ScheduleType.MONTHLY) {
+            Calendar cal = Calendar.getInstance(TimeZone.getDefault());
+            cal.setTimeInMillis(medication.getFirstDoseAt());
+            return getString(
+                    R.string.schedule_monthly_short,
+                    cal.get(Calendar.DAY_OF_MONTH),
+                    medication.getFixedTimes()
+            );
+        }
+        if (type == ScheduleType.BIWEEKLY) {
+            return getString(
+                    R.string.schedule_biweekly_short,
+                    DoseFormatter.formatDaysMask(this, medication.getDaysOfWeekMask()),
+                    medication.getFixedTimes()
+            );
+        }
         if (type == ScheduleType.SPECIFIC_DAYS) {
+            int cleanMask = medication.getDaysOfWeekMask() & Medication.ALL_DAYS_MASK;
+            String daysText = DoseFormatter.formatDaysMask(this, cleanMask);
+            if (Integer.bitCount(cleanMask) == 1) {
+                return getString(
+                        R.string.schedule_once_week_short,
+                        daysText,
+                        medication.getFixedTimes()
+                );
+            }
             return getString(
                     R.string.schedule_days_short,
-                    DoseFormatter.formatDaysMask(this, medication.getDaysOfWeekMask()),
+                    daysText,
                     medication.getFixedTimes()
             );
         }

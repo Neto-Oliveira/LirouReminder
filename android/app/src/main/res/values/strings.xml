@@ -49,7 +49,16 @@
     <string name="schedule_type_label">Frequência</string>
     <string name="schedule_pill_interval">Intervalo</string>
     <string name="schedule_pill_fixed">Horários fixos</string>
-    <string name="schedule_pill_days">Dias da semana</string>
+    <string name="schedule_pill_days">Por dias</string>
+    <string name="days_filter_weekly">Semanal</string>
+    <string name="days_filter_once_week">1x semana</string>
+    <string name="days_filter_biweekly">Quinzenal</string>
+    <string name="days_filter_monthly">Mensal</string>
+    <string name="days_biweekly_hint">Repete a cada 2 semanas</string>
+    <string name="days_monthly_label">Todo dia %1$d do mês</string>
+    <string name="days_monthly_hint">Em meses curtos, ajusta para o último dia</string>
+    <string name="days_monthly_dec">Diminuir dia do mês</string>
+    <string name="days_monthly_inc">Aumentar dia do mês</string>
     <string name="interval_label">Intervalo em horas</string>
     <string name="interval_hint">Ex.: 8</string>
     <string name="fixed_times_label">Horários (HH:mm, separados por vírgula)</string>
@@ -102,6 +111,9 @@
     <string name="schedule_interval_short">A cada %1$d h</string>
     <string name="schedule_fixed_short">Diariamente às %1$s</string>
     <string name="schedule_days_short">%1$s às %2$s</string>
+    <string name="schedule_once_week_short">1x/semana · %1$s às %2$s</string>
+    <string name="schedule_biweekly_short">Quinzenal · %1$s às %2$s</string>
+    <string name="schedule_monthly_short">Mensal · Dia %1$d às %2$s</string>
     <string name="days_weekdays">Seg a Sex</string>
     <string name="days_weekend">Sáb e Dom</string>
     <string name="days_everyday">Todos os dias</string>

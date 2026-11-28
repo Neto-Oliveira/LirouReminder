@@ -3,7 +3,9 @@ package com.liroureminder.model;
 public enum ScheduleType {
     INTERVAL("INTERVAL"),
     FIXED_TIMES("FIXED_TIMES"),
-    SPECIFIC_DAYS("SPECIFIC_DAYS");
+    SPECIFIC_DAYS("SPECIFIC_DAYS"),
+    BIWEEKLY("BIWEEKLY"),
+    MONTHLY("MONTHLY");
 
     private final String storageValue;
 

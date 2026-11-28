@@ -16,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,12 +27,26 @@ import com.liroureminder.model.Medication;
 import com.liroureminder.model.ScheduleType;
 import com.liroureminder.reminders.NextDoseCalculator;
 
+import java.time.YearMonth;
 import java.util.Calendar;
 import java.util.TimeZone;
 
 public final class MedicationFormDialog {
     public interface Listener {
         void onSave(Medication medication);
+    }
+
+    private enum TopMode {
+        INTERVAL,
+        FIXED_TIMES,
+        BY_DAYS
+    }
+
+    private enum DaysFilter {
+        WEEKLY,
+        ONCE_A_WEEK,
+        BIWEEKLY,
+        MONTHLY
     }
 
     private final Activity activity;
@@ -41,10 +56,13 @@ public final class MedicationFormDialog {
     private final boolean[] weekdaySelected = new boolean[7];
     private final TextView[] weekdayChips = new TextView[7];
     private final TextView[] unitPills = new TextView[DoseUnit.values().length];
-    private final TextView[] schedulePills = new TextView[ScheduleType.values().length];
+    private final TextView[] topModePills = new TextView[TopMode.values().length];
+    private final TextView[] daysFilterPills = new TextView[DaysFilter.values().length];
 
     private DoseUnit selectedUnit = DoseUnit.TABLET;
-    private ScheduleType selectedSchedule = ScheduleType.INTERVAL;
+    private TopMode selectedTopMode = TopMode.INTERVAL;
+    private DaysFilter selectedDaysFilter = DaysFilter.WEEKLY;
+    private int monthlyDayOfMonth;
 
     private EditText nameInput;
     private EditText doseInput;
@@ -53,6 +71,10 @@ public final class MedicationFormDialog {
     private LinearLayout fixedTimesContainer;
     private EditText fixedTimesInput;
     private LinearLayout daysContainer;
+    private LinearLayout weekdayChipsSection;
+    private TextView biweeklyHintView;
+    private LinearLayout monthlySection;
+    private TextView monthlyLabelView;
     private TextView daysErrorView;
     private TextView startDateLabel;
     private TextView dateButton;
@@ -70,13 +92,31 @@ public final class MedicationFormDialog {
             firstDose.add(Calendar.MINUTE, 5);
             firstDose.set(Calendar.SECOND, 0);
             firstDose.set(Calendar.MILLISECOND, 0);
+            monthlyDayOfMonth = firstDose.get(Calendar.DAY_OF_MONTH);
         } else {
             firstDose.setTimeInMillis(existing.getFirstDoseAt());
+            monthlyDayOfMonth = firstDose.get(Calendar.DAY_OF_MONTH);
             selectedUnit = existing.getUnit();
-            selectedSchedule = existing.getScheduleType();
-            int mask = existing.getDaysOfWeekMask();
+            int mask = existing.getDaysOfWeekMask() & Medication.ALL_DAYS_MASK;
             for (int i = 0; i < 7; i++) {
                 weekdaySelected[i] = (mask & NextDoseCalculator.dayBit(Calendar.SUNDAY + i)) != 0;
+            }
+            ScheduleType type = existing.getScheduleType();
+            if (type == ScheduleType.INTERVAL) {
+                selectedTopMode = TopMode.INTERVAL;
+            } else if (type == ScheduleType.FIXED_TIMES) {
+                selectedTopMode = TopMode.FIXED_TIMES;
+            } else {
+                selectedTopMode = TopMode.BY_DAYS;
+                if (type == ScheduleType.BIWEEKLY) {
+                    selectedDaysFilter = DaysFilter.BIWEEKLY;
+                } else if (type == ScheduleType.MONTHLY) {
+                    selectedDaysFilter = DaysFilter.MONTHLY;
+                } else if (Integer.bitCount(mask) == 1) {
+                    selectedDaysFilter = DaysFilter.ONCE_A_WEEK;
+                } else {
+                    selectedDaysFilter = DaysFilter.WEEKLY;
+                }
             }
         }
     }
@@ -125,7 +165,7 @@ public final class MedicationFormDialog {
         form.addView(buildUnitSelector(), bottomMarginParams(dp(12)));
 
         addLabel(form, R.string.schedule_type_label);
-        form.addView(buildScheduleSelector(), bottomMarginParams(dp(12)));
+        form.addView(buildTopModeSelector(), bottomMarginParams(dp(12)));
 
         intervalContainer = new LinearLayout(activity);
         intervalContainer.setOrientation(LinearLayout.VERTICAL);
@@ -143,15 +183,7 @@ public final class MedicationFormDialog {
         );
         form.addView(fixedTimesContainer, matchWrapParams());
 
-        daysContainer = new LinearLayout(activity);
-        daysContainer.setOrientation(LinearLayout.VERTICAL);
-        addLabel(daysContainer, R.string.days_of_week_label);
-        daysContainer.addView(buildWeekdayChipsRow(), bottomMarginParams(dp(4)));
-        daysErrorView = new TextView(activity);
-        daysErrorView.setTextColor(activity.getColor(R.color.color_error));
-        daysErrorView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        daysErrorView.setVisibility(View.GONE);
-        daysContainer.addView(daysErrorView, bottomMarginParams(dp(8)));
+        daysContainer = buildDaysSection();
         form.addView(daysContainer, matchWrapParams());
 
         startDateLabel = addLabel(form, R.string.first_dose_label);
@@ -181,8 +213,10 @@ public final class MedicationFormDialog {
         populateExistingValues();
         updateDateTimeButtons();
         refreshUnitPills();
-        refreshSchedulePills();
+        refreshTopModePills();
+        refreshDaysFilterPills();
         refreshWeekdayChips();
+        refreshMonthlyLabel();
         updateScheduleFieldsVisibility();
 
         LinearLayout footer = new LinearLayout(activity);
@@ -224,6 +258,195 @@ public final class MedicationFormDialog {
         dialog.show();
     }
 
+    private LinearLayout buildDaysSection() {
+        LinearLayout section = new LinearLayout(activity);
+        section.setOrientation(LinearLayout.VERTICAL);
+
+        addLabel(section, R.string.days_of_week_label);
+        section.addView(buildDaysFilterBar(), bottomMarginParams(dp(10)));
+
+        weekdayChipsSection = new LinearLayout(activity);
+        weekdayChipsSection.setOrientation(LinearLayout.VERTICAL);
+        weekdayChipsSection.addView(buildWeekdayChipsRow(), bottomMarginParams(dp(6)));
+
+        biweeklyHintView = new TextView(activity);
+        biweeklyHintView.setText(R.string.days_biweekly_hint);
+        biweeklyHintView.setTextColor(activity.getColor(R.color.color_text_secondary));
+        biweeklyHintView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        biweeklyHintView.setGravity(Gravity.CENTER);
+        biweeklyHintView.setVisibility(View.GONE);
+        weekdayChipsSection.addView(biweeklyHintView, bottomMarginParams(dp(4)));
+        section.addView(weekdayChipsSection, matchWrapParams());
+
+        monthlySection = buildMonthlySelector();
+        section.addView(monthlySection, bottomMarginParams(dp(8)));
+
+        daysErrorView = new TextView(activity);
+        daysErrorView.setTextColor(activity.getColor(R.color.color_error));
+        daysErrorView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        daysErrorView.setVisibility(View.GONE);
+        section.addView(daysErrorView, bottomMarginParams(dp(8)));
+        return section;
+    }
+
+    private HorizontalScrollView buildDaysFilterBar() {
+        HorizontalScrollView scroll = new HorizontalScrollView(activity);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int[] labels = {
+                R.string.days_filter_weekly,
+                R.string.days_filter_once_week,
+                R.string.days_filter_biweekly,
+                R.string.days_filter_monthly
+        };
+        DaysFilter[] filters = DaysFilter.values();
+        for (int i = 0; i < filters.length; i++) {
+            final DaysFilter filter = filters[i];
+            TextView pill = new TextView(activity);
+            pill.setText(labels[i]);
+            pill.setAllCaps(false);
+            pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            pill.setTypeface(Typeface.DEFAULT_BOLD);
+            pill.setGravity(Gravity.CENTER);
+            pill.setSingleLine(true);
+            pill.setPadding(dp(13), dp(9), dp(13), dp(9));
+            pill.setOnClickListener(v -> onSelectDaysFilter(filter));
+            daysFilterPills[i] = pill;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            if (i > 0) {
+                params.setMarginStart(dp(6));
+            }
+            row.addView(pill, params);
+        }
+        scroll.addView(row, new HorizontalScrollView.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        return scroll;
+    }
+
+    private LinearLayout buildMonthlySelector() {
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setBackgroundResource(R.drawable.bg_input);
+        container.setPadding(dp(14), dp(12), dp(14), dp(12));
+
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView decBtn = createStepCircleButton("-", R.string.days_monthly_dec);
+        decBtn.setOnClickListener(v -> adjustMonthlyDay(-1));
+
+        monthlyLabelView = new TextView(activity);
+        monthlyLabelView.setTextColor(activity.getColor(R.color.color_text_primary));
+        monthlyLabelView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        monthlyLabelView.setTypeface(Typeface.DEFAULT_BOLD);
+        monthlyLabelView.setGravity(Gravity.CENTER);
+
+        TextView incBtn = createStepCircleButton("+", R.string.days_monthly_inc);
+        incBtn.setOnClickListener(v -> adjustMonthlyDay(1));
+
+        row.addView(decBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        row.addView(monthlyLabelView, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+        ));
+        row.addView(incBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        container.addView(row, matchWrapParams());
+
+        TextView hint = new TextView(activity);
+        hint.setText(R.string.days_monthly_hint);
+        hint.setTextColor(activity.getColor(R.color.color_text_secondary));
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hintParams = matchWrapParams();
+        hintParams.topMargin = dp(6);
+        container.addView(hint, hintParams);
+        return container;
+    }
+
+    private TextView createStepCircleButton(String symbol, int descRes) {
+        TextView btn = new TextView(activity);
+        btn.setText(symbol);
+        btn.setContentDescription(activity.getString(descRes));
+        btn.setGravity(Gravity.CENTER);
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        btn.setTypeface(Typeface.DEFAULT_BOLD);
+        btn.setTextColor(activity.getColor(R.color.color_pill_text));
+        btn.setClickable(true);
+        btn.setFocusable(true);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(activity.getColor(R.color.color_pill_bg));
+        btn.setBackground(bg);
+        return btn;
+    }
+
+    private void onSelectDaysFilter(DaysFilter filter) {
+        selectedDaysFilter = filter;
+        daysErrorView.setVisibility(View.GONE);
+        if (filter == DaysFilter.ONCE_A_WEEK) {
+            if (countSelectedWeekdays() != 1) {
+                selectSingleWeekday(firstDose.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY);
+            }
+        } else if (filter == DaysFilter.BIWEEKLY) {
+            if (countSelectedWeekdays() == 7 || countSelectedWeekdays() == 0) {
+                selectSingleWeekday(firstDose.get(Calendar.DAY_OF_WEEK) - Calendar.SUNDAY);
+            }
+        } else if (filter == DaysFilter.MONTHLY) {
+            monthlyDayOfMonth = firstDose.get(Calendar.DAY_OF_MONTH);
+            refreshMonthlyLabel();
+        }
+        refreshDaysFilterPills();
+        refreshWeekdayChips();
+        updateScheduleFieldsVisibility();
+    }
+
+    private void adjustMonthlyDay(int delta) {
+        int next = monthlyDayOfMonth + delta;
+        if (next < 1) {
+            next = 31;
+        } else if (next > 31) {
+            next = 1;
+        }
+        monthlyDayOfMonth = next;
+        syncFirstDoseToMonthlyDay(next);
+        refreshMonthlyLabel();
+        updateDateTimeButtons();
+    }
+
+    private void syncFirstDoseToMonthlyDay(int targetDay) {
+        int year = firstDose.get(Calendar.YEAR);
+        int monthOneBased = firstDose.get(Calendar.MONTH) + 1;
+        YearMonth ym = YearMonth.of(year, monthOneBased);
+        int guard = 0;
+        while (ym.lengthOfMonth() < targetDay && guard < 12) {
+            ym = ym.plusMonths(1);
+            guard++;
+        }
+        firstDose.set(Calendar.YEAR, ym.getYear());
+        firstDose.set(Calendar.MONTH, ym.getMonthValue() - 1);
+        firstDose.set(Calendar.DAY_OF_MONTH, Math.min(targetDay, ym.lengthOfMonth()));
+    }
+
+    private void selectSingleWeekday(int dayIndex) {
+        for (int i = 0; i < 7; i++) {
+            weekdaySelected[i] = (i == dayIndex);
+        }
+    }
+
+    private int countSelectedWeekdays() {
+        int count = 0;
+        for (boolean selected : weekdaySelected) {
+            if (selected) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     private LinearLayout buildUnitSelector() {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -233,6 +456,7 @@ public final class MedicationFormDialog {
             final DoseUnit unit = units[i];
             TextView pill = new TextView(activity);
             pill.setText(entries[i]);
+            pill.setAllCaps(false);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             pill.setTypeface(Typeface.DEFAULT_BOLD);
             pill.setGravity(Gravity.CENTER);
@@ -254,7 +478,7 @@ public final class MedicationFormDialog {
         return row;
     }
 
-    private LinearLayout buildScheduleSelector() {
+    private LinearLayout buildTopModeSelector() {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.HORIZONTAL);
         int[] labels = {
@@ -262,22 +486,23 @@ public final class MedicationFormDialog {
                 R.string.schedule_pill_fixed,
                 R.string.schedule_pill_days
         };
-        ScheduleType[] types = ScheduleType.values();
-        for (int i = 0; i < types.length; i++) {
-            final ScheduleType type = types[i];
+        TopMode[] modes = TopMode.values();
+        for (int i = 0; i < modes.length; i++) {
+            final TopMode mode = modes[i];
             TextView pill = new TextView(activity);
             pill.setText(labels[i]);
+            pill.setAllCaps(false);
             pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             pill.setTypeface(Typeface.DEFAULT_BOLD);
             pill.setGravity(Gravity.CENTER);
             pill.setSingleLine(true);
             pill.setPadding(dp(6), dp(10), dp(6), dp(10));
             pill.setOnClickListener(v -> {
-                selectedSchedule = type;
-                refreshSchedulePills();
+                selectedTopMode = mode;
+                refreshTopModePills();
                 updateScheduleFieldsVisibility();
             });
-            schedulePills[i] = pill;
+            topModePills[i] = pill;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
             );
@@ -305,7 +530,11 @@ public final class MedicationFormDialog {
             chip.setTypeface(Typeface.DEFAULT_BOLD);
             chip.setGravity(Gravity.CENTER);
             chip.setOnClickListener(v -> {
-                weekdaySelected[index] = !weekdaySelected[index];
+                if (selectedDaysFilter == DaysFilter.ONCE_A_WEEK) {
+                    selectSingleWeekday(index);
+                } else {
+                    weekdaySelected[index] = !weekdaySelected[index];
+                }
                 daysErrorView.setVisibility(View.GONE);
                 refreshWeekdayChips();
             });
@@ -326,10 +555,17 @@ public final class MedicationFormDialog {
         }
     }
 
-    private void refreshSchedulePills() {
-        ScheduleType[] types = ScheduleType.values();
-        for (int i = 0; i < types.length; i++) {
-            styleSelectablePill(schedulePills[i], types[i] == selectedSchedule);
+    private void refreshTopModePills() {
+        TopMode[] modes = TopMode.values();
+        for (int i = 0; i < modes.length; i++) {
+            styleSelectablePill(topModePills[i], modes[i] == selectedTopMode);
+        }
+    }
+
+    private void refreshDaysFilterPills() {
+        DaysFilter[] filters = DaysFilter.values();
+        for (int i = 0; i < filters.length; i++) {
+            styleSelectablePill(daysFilterPills[i], filters[i] == selectedDaysFilter);
         }
     }
 
@@ -348,6 +584,10 @@ public final class MedicationFormDialog {
         }
     }
 
+    private void refreshMonthlyLabel() {
+        monthlyLabelView.setText(activity.getString(R.string.days_monthly_label, monthlyDayOfMonth));
+    }
+
     private void styleSelectablePill(TextView pill, boolean selected) {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(999));
@@ -361,11 +601,17 @@ public final class MedicationFormDialog {
     }
 
     private void updateScheduleFieldsVisibility() {
-        boolean isInterval = selectedSchedule == ScheduleType.INTERVAL;
-        boolean isSpecificDays = selectedSchedule == ScheduleType.SPECIFIC_DAYS;
+        boolean isInterval = selectedTopMode == TopMode.INTERVAL;
+        boolean isByDays = selectedTopMode == TopMode.BY_DAYS;
+        boolean isMonthly = isByDays && selectedDaysFilter == DaysFilter.MONTHLY;
+        boolean isBiweekly = isByDays && selectedDaysFilter == DaysFilter.BIWEEKLY;
+
         intervalContainer.setVisibility(isInterval ? View.VISIBLE : View.GONE);
         fixedTimesContainer.setVisibility(isInterval ? View.GONE : View.VISIBLE);
-        daysContainer.setVisibility(isSpecificDays ? View.VISIBLE : View.GONE);
+        daysContainer.setVisibility(isByDays ? View.VISIBLE : View.GONE);
+        weekdayChipsSection.setVisibility(isMonthly ? View.GONE : View.VISIBLE);
+        biweeklyHintView.setVisibility(isBiweekly ? View.VISIBLE : View.GONE);
+        monthlySection.setVisibility(isMonthly ? View.VISIBLE : View.GONE);
         timeButton.setVisibility(isInterval ? View.VISIBLE : View.GONE);
         startDateLabel.setText(isInterval ? R.string.first_dose_label : R.string.start_date_label);
         daysErrorView.setVisibility(View.GONE);
@@ -448,6 +694,8 @@ public final class MedicationFormDialog {
                     firstDose.set(Calendar.YEAR, year);
                     firstDose.set(Calendar.MONTH, month);
                     firstDose.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+                    monthlyDayOfMonth = dayOfMonth;
+                    refreshMonthlyLabel();
                     updateDateTimeButtons();
                 },
                 firstDose.get(Calendar.YEAR),
@@ -498,11 +746,12 @@ public final class MedicationFormDialog {
             return null;
         }
 
+        ScheduleType scheduleType = resolveScheduleType();
         int intervalHours = 24;
         String canonicalFixedTimes = "";
         int daysMask = Medication.ALL_DAYS_MASK;
 
-        if (selectedSchedule == ScheduleType.INTERVAL) {
+        if (scheduleType == ScheduleType.INTERVAL) {
             try {
                 intervalHours = Integer.parseInt(intervalInput.getText().toString().trim());
                 if (intervalHours <= 0) {
@@ -524,7 +773,7 @@ public final class MedicationFormDialog {
                 fixedTimesInput.requestFocus();
                 return null;
             }
-            if (selectedSchedule == ScheduleType.SPECIFIC_DAYS) {
+            if (scheduleType == ScheduleType.SPECIFIC_DAYS || scheduleType == ScheduleType.BIWEEKLY) {
                 int selectedMask = 0;
                 for (int i = 0; i < 7; i++) {
                     if (weekdaySelected[i]) {
@@ -557,7 +806,7 @@ public final class MedicationFormDialog {
         }
 
         long firstDoseAt;
-        if (selectedSchedule == ScheduleType.INTERVAL) {
+        if (scheduleType == ScheduleType.INTERVAL) {
             firstDoseAt = firstDose.getTimeInMillis();
         } else {
             Calendar startOfDay = (Calendar) firstDose.clone();
@@ -577,7 +826,7 @@ public final class MedicationFormDialog {
                 firstDoseAt,
                 existing == null || existing.isActive(),
                 existing == null ? 0L : existing.getScheduleRevision(),
-                selectedSchedule,
+                scheduleType,
                 canonicalFixedTimes,
                 daysMask,
                 durationDays
@@ -588,7 +837,7 @@ public final class MedicationFormDialog {
                     candidate, System.currentTimeMillis(), TimeZone.getDefault()
             );
         } catch (ArithmeticException | IllegalArgumentException exception) {
-            if (selectedSchedule == ScheduleType.INTERVAL) {
+            if (scheduleType == ScheduleType.INTERVAL) {
                 intervalInput.setError(activity.getString(R.string.error_schedule_overflow));
                 intervalInput.requestFocus();
             } else {
@@ -599,6 +848,22 @@ public final class MedicationFormDialog {
         }
 
         return candidate;
+    }
+
+    private ScheduleType resolveScheduleType() {
+        if (selectedTopMode == TopMode.INTERVAL) {
+            return ScheduleType.INTERVAL;
+        }
+        if (selectedTopMode == TopMode.FIXED_TIMES) {
+            return ScheduleType.FIXED_TIMES;
+        }
+        if (selectedDaysFilter == DaysFilter.BIWEEKLY) {
+            return ScheduleType.BIWEEKLY;
+        }
+        if (selectedDaysFilter == DaysFilter.MONTHLY) {
+            return ScheduleType.MONTHLY;
+        }
+        return ScheduleType.SPECIFIC_DAYS;
     }
 
     private int dp(int value) {

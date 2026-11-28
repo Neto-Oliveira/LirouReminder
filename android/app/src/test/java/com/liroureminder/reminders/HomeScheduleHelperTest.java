@@ -114,6 +114,28 @@ public final class HomeScheduleHelperTest {
         assertTrue(hero.tomorrow);
     }
 
+    @Test
+    public void heroSupportsBiweeklyAndMonthlyAndSkipsTakenMonthlyDose() {
+        long now = utcMillis(2026, Calendar.JANUARY, 31, 7, 0);
+        long jan31Dose = utcMillis(2026, Calendar.JANUARY, 31, 8, 0);
+        long feb28Dose = utcMillis(2026, Calendar.FEBRUARY, 28, 8, 0);
+
+        Medication monthly = new Medication(
+                5L, "Vitamina Mensal", 1.0, DoseUnit.CAPSULE, 24,
+                utcMillis(2026, Calendar.JANUARY, 31, 0, 0), true, 0L,
+                ScheduleType.MONTHLY, "08:00", Medication.ALL_DAYS_MASK, null
+        );
+
+        Map<Long, Set<Long>> taken = Collections.singletonMap(5L, Collections.singleton(jan31Dose));
+        HomeScheduleHelper.HeroDose hero = HomeScheduleHelper.findNextHeroDose(
+                Collections.singletonList(monthly), Collections.emptyMap(), taken, now, UTC
+        );
+        assertNotNull(hero);
+        assertEquals(feb28Dose, hero.occurrenceScheduledFor);
+        assertFalse(hero.today);
+        assertFalse(hero.tomorrow);
+    }
+
     private static long utcMillis(int year, int month, int day, int hour, int minute) {
         Calendar cal = Calendar.getInstance(UTC);
         cal.set(Calendar.YEAR, year);

@@ -3,6 +3,7 @@ package com.liroureminder.reminders;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import com.liroureminder.model.DoseUnit;
 import com.liroureminder.model.Medication;
@@ -125,6 +126,101 @@ public final class NextDoseCalculatorTest {
         long expectedMonday = utcMillis(2026, Calendar.NOVEMBER, 30, 9, 0);
         assertEquals(Long.valueOf(expectedMonday),
                 NextDoseCalculator.nextOccurrence(medication, fridayNoon, UTC));
+    }
+
+    @Test
+    public void onceAWeekScheduleRepeatsEverySevenDays() {
+        // 2026-11-30 is Monday
+        int monMask = NextDoseCalculator.dayBit(Calendar.MONDAY);
+        long start = utcMillis(2026, Calendar.NOVEMBER, 30, 0, 0);
+        Medication medication = new Medication(
+                10L, "Vitamina D 7000 UI", 1.0, DoseUnit.CAPSULE, 24, start, true, 0L,
+                ScheduleType.SPECIFIC_DAYS, "09:30", monMask, null
+        );
+
+        long afterFirst = utcMillis(2026, Calendar.NOVEMBER, 30, 9, 30);
+        assertEquals(Long.valueOf(utcMillis(2026, Calendar.DECEMBER, 7, 9, 30)),
+                NextDoseCalculator.nextOccurrence(medication, afterFirst, UTC));
+    }
+
+    @Test
+    public void biweeklyScheduleSkipsAlternateWeeksAcrossYearBoundary() {
+        // 2026-12-21 is Monday; next biweekly Monday is 2027-01-04 (skipping 2026-12-28)
+        int monMask = NextDoseCalculator.dayBit(Calendar.MONDAY);
+        long start = utcMillis(2026, Calendar.DECEMBER, 21, 0, 0);
+        Medication medication = new Medication(
+                11L, "Injeção Quinzenal", 1.0, DoseUnit.MILLILITER, 24, start, true, 0L,
+                ScheduleType.BIWEEKLY, "09:00", monMask, null
+        );
+
+        long afterDec21 = utcMillis(2026, Calendar.DECEMBER, 21, 9, 0);
+        assertEquals(Long.valueOf(utcMillis(2027, Calendar.JANUARY, 4, 9, 0)),
+                NextDoseCalculator.nextOccurrence(medication, afterDec21, UTC));
+
+        // Off-week Dec 28 has no occurrences
+        List<Long> offWeek = NextDoseCalculator.occurrencesForDay(
+                medication,
+                utcMillis(2026, Calendar.DECEMBER, 28, 0, 0),
+                utcMillis(2026, Calendar.DECEMBER, 29, 0, 0),
+                UTC
+        );
+        assertTrue(offWeek.isEmpty());
+
+        // On-week Jan 4 has 09:00
+        List<Long> onWeek = NextDoseCalculator.occurrencesForDay(
+                medication,
+                utcMillis(2027, Calendar.JANUARY, 4, 0, 0),
+                utcMillis(2027, Calendar.JANUARY, 5, 0, 0),
+                UTC
+        );
+        assertEquals(1, onWeek.size());
+        assertEquals(Long.valueOf(utcMillis(2027, Calendar.JANUARY, 4, 9, 0)), onWeek.get(0));
+    }
+
+    @Test
+    public void monthlyScheduleClampsDay31ForShortAndLeapMonths() {
+        long start = utcMillis(2026, Calendar.JANUARY, 31, 0, 0);
+        Medication medication = new Medication(
+                12L, "Vitamina Mensal", 1.0, DoseUnit.CAPSULE, 24, start, true, 0L,
+                ScheduleType.MONTHLY, "08:00", Medication.ALL_DAYS_MASK, null
+        );
+
+        // After Jan 31 08:00 -> Feb 28 2026 08:00
+        long jan31 = utcMillis(2026, Calendar.JANUARY, 31, 8, 0);
+        long feb28 = utcMillis(2026, Calendar.FEBRUARY, 28, 8, 0);
+        assertEquals(Long.valueOf(feb28),
+                NextDoseCalculator.nextOccurrence(medication, jan31, UTC));
+
+        // After Feb 28 08:00 -> Mar 31 2026 08:00 (restores anchor day 31!)
+        long mar31 = utcMillis(2026, Calendar.MARCH, 31, 8, 0);
+        assertEquals(Long.valueOf(mar31),
+                NextDoseCalculator.nextOccurrence(medication, feb28, UTC));
+
+        // After Mar 31 08:00 -> Apr 30 2026 08:00
+        long apr30 = utcMillis(2026, Calendar.APRIL, 30, 8, 0);
+        assertEquals(Long.valueOf(apr30),
+                NextDoseCalculator.nextOccurrence(medication, mar31, UTC));
+
+        // After Apr 30 08:00 -> May 31 2026 08:00
+        long may31 = utcMillis(2026, Calendar.MAY, 31, 8, 0);
+        assertEquals(Long.valueOf(may31),
+                NextDoseCalculator.nextOccurrence(medication, apr30, UTC));
+
+        // Leap year 2028: after Jan 31 2028 08:00 -> Feb 29 2028 08:00
+        long jan31_2028 = utcMillis(2028, Calendar.JANUARY, 31, 8, 0);
+        long feb29_2028 = utcMillis(2028, Calendar.FEBRUARY, 29, 8, 0);
+        assertEquals(Long.valueOf(feb29_2028),
+                NextDoseCalculator.nextOccurrence(medication, jan31_2028, UTC));
+
+        // occurrencesForDay on Feb 28 2026 returns 08:00
+        List<Long> febDoses = NextDoseCalculator.occurrencesForDay(
+                medication,
+                utcMillis(2026, Calendar.FEBRUARY, 28, 0, 0),
+                utcMillis(2026, Calendar.MARCH, 1, 0, 0),
+                UTC
+        );
+        assertEquals(1, febDoses.size());
+        assertEquals(Long.valueOf(feb28), febDoses.get(0));
     }
 
     @Test

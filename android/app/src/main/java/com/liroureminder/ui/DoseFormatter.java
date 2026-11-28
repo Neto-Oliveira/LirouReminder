@@ -5,6 +5,7 @@ import android.content.Context;
 import com.liroureminder.R;
 import com.liroureminder.model.DoseUnit;
 import com.liroureminder.model.Medication;
+import com.liroureminder.model.ScheduleType;
 import com.liroureminder.reminders.NextDoseCalculator;
 
 import java.math.BigDecimal;
@@ -14,9 +15,13 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 public final class DoseFormatter {
     private static final Locale PT_BR = new Locale("pt", "BR");
+    private static final String[] PT_WEEKDAYS = {
+            "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"
+    };
     private static final int WEEKDAYS_MASK =
             NextDoseCalculator.dayBit(Calendar.MONDAY)
                     | NextDoseCalculator.dayBit(Calendar.TUESDAY)
@@ -101,6 +106,51 @@ public final class DoseFormatter {
             return context.getString(R.string.days_weekend);
         }
         String[] labels = context.getResources().getStringArray(R.array.weekday_short_labels);
+        return joinWeekdayLabels(cleanMask, labels);
+    }
+
+    public static String formatScheduleSummary(Medication medication, TimeZone timeZone) {
+        ScheduleType type = medication.getScheduleType();
+        if (type == ScheduleType.FIXED_TIMES) {
+            return "Diariamente às " + medication.getFixedTimes();
+        }
+        if (type == ScheduleType.MONTHLY) {
+            Calendar cal = Calendar.getInstance(timeZone);
+            cal.setTimeInMillis(medication.getFirstDoseAt());
+            int day = cal.get(Calendar.DAY_OF_MONTH);
+            return "Mensal · Dia " + day + " às " + medication.getFixedTimes();
+        }
+        if (type == ScheduleType.BIWEEKLY) {
+            int cleanMask = medication.getDaysOfWeekMask() & Medication.ALL_DAYS_MASK;
+            String daysText = formatDaysMaskPure(cleanMask);
+            return "Quinzenal · " + daysText + " às " + medication.getFixedTimes();
+        }
+        if (type == ScheduleType.SPECIFIC_DAYS) {
+            int cleanMask = medication.getDaysOfWeekMask() & Medication.ALL_DAYS_MASK;
+            String daysText = formatDaysMaskPure(cleanMask);
+            if (Integer.bitCount(cleanMask) == 1) {
+                return "1x/semana · " + daysText + " às " + medication.getFixedTimes();
+            }
+            return daysText + " às " + medication.getFixedTimes();
+        }
+        return "A cada " + medication.getIntervalHours() + " h";
+    }
+
+    public static String formatDaysMaskPure(int daysMask) {
+        int cleanMask = daysMask & Medication.ALL_DAYS_MASK;
+        if (cleanMask == Medication.ALL_DAYS_MASK) {
+            return "Todos os dias";
+        }
+        if (cleanMask == WEEKDAYS_MASK) {
+            return "Seg a Sex";
+        }
+        if (cleanMask == WEEKEND_MASK) {
+            return "Sáb e Dom";
+        }
+        return joinWeekdayLabels(cleanMask, PT_WEEKDAYS);
+    }
+
+    private static String joinWeekdayLabels(int cleanMask, String[] labels) {
         StringBuilder builder = new StringBuilder();
         for (int day = Calendar.SUNDAY; day <= Calendar.SATURDAY; day++) {
             if ((cleanMask & NextDoseCalculator.dayBit(day)) != 0) {

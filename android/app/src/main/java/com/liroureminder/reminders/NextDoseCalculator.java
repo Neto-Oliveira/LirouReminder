@@ -3,6 +3,10 @@ package com.liroureminder.reminders;
 import com.liroureminder.model.Medication;
 import com.liroureminder.model.ScheduleType;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
@@ -13,6 +17,7 @@ import java.util.TreeSet;
 public final class NextDoseCalculator {
     private static final long MILLIS_PER_HOUR = 60L * 60L * 1000L;
     private static final int MAX_SEARCH_DAYS = 366;
+    private static final int MAX_SEARCH_MONTHS = 24;
 
     private NextDoseCalculator() {
     }
@@ -58,6 +63,15 @@ public final class NextDoseCalculator {
         }
 
         int[] minutesOfDay = parseFixedTimes(medication.getFixedTimes());
+
+        if (type == ScheduleType.MONTHLY) {
+            return nextMonthlyOccurrence(medication, minutesOfDay, now, endAt, timeZone);
+        }
+
+        if (type == ScheduleType.BIWEEKLY) {
+            return nextBiweeklyOccurrence(medication, minutesOfDay, now, endAt, timeZone);
+        }
+
         int dayMask = type == ScheduleType.SPECIFIC_DAYS
                 ? medication.getDaysOfWeekMask()
                 : Medication.ALL_DAYS_MASK;
@@ -66,21 +80,13 @@ public final class NextDoseCalculator {
         }
 
         long referenceStart = Math.max(now, medication.getFirstDoseAt());
-        Calendar cursor = Calendar.getInstance(timeZone);
-        cursor.setTimeInMillis(referenceStart);
-        cursor.set(Calendar.HOUR_OF_DAY, 0);
-        cursor.set(Calendar.MINUTE, 0);
-        cursor.set(Calendar.SECOND, 0);
-        cursor.set(Calendar.MILLISECOND, 0);
+        LocalDate cursorDate = toLocalDate(referenceStart, timeZone);
 
         for (int dayOffset = 0; dayOffset < MAX_SEARCH_DAYS; dayOffset++) {
-            int bit = dayBit(cursor.get(Calendar.DAY_OF_WEEK));
-            if ((dayMask & bit) != 0) {
+            LocalDate date = cursorDate.plusDays(dayOffset);
+            if ((dayMask & dayBit(toCalendarDayOfWeek(date.getDayOfWeek()))) != 0) {
                 for (int minuteOfDay : minutesOfDay) {
-                    Calendar candidateCal = (Calendar) cursor.clone();
-                    candidateCal.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60);
-                    candidateCal.set(Calendar.MINUTE, minuteOfDay % 60);
-                    long candidate = candidateCal.getTimeInMillis();
+                    long candidate = toMillis(date, minuteOfDay, timeZone);
                     if (candidate < medication.getFirstDoseAt() || candidate <= now) {
                         continue;
                     }
@@ -90,8 +96,79 @@ public final class NextDoseCalculator {
                     return candidate;
                 }
             }
-            cursor.add(Calendar.DAY_OF_MONTH, 1);
-            if (endAt != null && cursor.getTimeInMillis() >= endAt) {
+            if (endAt != null && toMillis(date.plusDays(1), 0, timeZone) >= endAt) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static Long nextBiweeklyOccurrence(
+            Medication medication,
+            int[] minutesOfDay,
+            long now,
+            Long endAt,
+            TimeZone timeZone
+    ) {
+        int dayMask = effectiveBiweeklyMask(medication, timeZone);
+        LocalDate anchorWeekSunday = biweeklyAnchorWeekSunday(
+                medication.getFirstDoseAt(), dayMask, minutesOfDay, timeZone
+        );
+
+        long referenceStart = Math.max(now, medication.getFirstDoseAt());
+        LocalDate cursorDate = toLocalDate(referenceStart, timeZone);
+
+        for (int dayOffset = 0; dayOffset < MAX_SEARCH_DAYS; dayOffset++) {
+            LocalDate date = cursorDate.plusDays(dayOffset);
+            if (isBiweeklyMatchDate(date, anchorWeekSunday, dayMask)) {
+                for (int minuteOfDay : minutesOfDay) {
+                    long candidate = toMillis(date, minuteOfDay, timeZone);
+                    if (candidate < medication.getFirstDoseAt() || candidate <= now) {
+                        continue;
+                    }
+                    if (endAt != null && candidate >= endAt) {
+                        return null;
+                    }
+                    return candidate;
+                }
+            }
+            if (endAt != null && toMillis(date.plusDays(1), 0, timeZone) >= endAt) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    private static Long nextMonthlyOccurrence(
+            Medication medication,
+            int[] minutesOfDay,
+            long now,
+            Long endAt,
+            TimeZone timeZone
+    ) {
+        LocalDate anchorDate = toLocalDate(medication.getFirstDoseAt(), timeZone);
+        int anchorDay = anchorDate.getDayOfMonth();
+
+        long referenceStart = Math.max(now, medication.getFirstDoseAt());
+        LocalDate refDate = toLocalDate(referenceStart, timeZone);
+        YearMonth startMonth = YearMonth.from(refDate);
+
+        for (int monthOffset = 0; monthOffset < MAX_SEARCH_MONTHS; monthOffset++) {
+            YearMonth ym = startMonth.plusMonths(monthOffset);
+            int targetDay = Math.min(anchorDay, ym.lengthOfMonth());
+            LocalDate date = ym.atDay(targetDay);
+            for (int minuteOfDay : minutesOfDay) {
+                long candidate = toMillis(date, minuteOfDay, timeZone);
+                if (candidate < medication.getFirstDoseAt() || candidate <= now) {
+                    continue;
+                }
+                if (endAt != null && candidate >= endAt) {
+                    return null;
+                }
+                return candidate;
+            }
+            if (endAt != null
+                    && toMillis(ym.plusMonths(1).atDay(1), 0, timeZone) >= endAt) {
                 return null;
             }
         }
@@ -138,24 +215,33 @@ public final class NextDoseCalculator {
         }
 
         int[] minutesOfDay = parseFixedTimes(medication.getFixedTimes());
-        int dayMask = type == ScheduleType.SPECIFIC_DAYS
-                ? medication.getDaysOfWeekMask()
-                : Medication.ALL_DAYS_MASK;
-        Calendar dayCal = Calendar.getInstance(timeZone);
-        dayCal.setTimeInMillis(dayStartMillis);
-        dayCal.set(Calendar.HOUR_OF_DAY, 0);
-        dayCal.set(Calendar.MINUTE, 0);
-        dayCal.set(Calendar.SECOND, 0);
-        dayCal.set(Calendar.MILLISECOND, 0);
+        LocalDate dayDate = toLocalDate(dayStartMillis, timeZone);
 
-        if ((dayMask & dayBit(dayCal.get(Calendar.DAY_OF_WEEK))) == 0) {
-            return result;
+        if (type == ScheduleType.MONTHLY) {
+            int anchorDay = toLocalDate(medication.getFirstDoseAt(), timeZone).getDayOfMonth();
+            int targetDay = Math.min(anchorDay, YearMonth.from(dayDate).lengthOfMonth());
+            if (dayDate.getDayOfMonth() != targetDay) {
+                return result;
+            }
+        } else if (type == ScheduleType.BIWEEKLY) {
+            int dayMask = effectiveBiweeklyMask(medication, timeZone);
+            LocalDate anchorWeekSunday = biweeklyAnchorWeekSunday(
+                    medication.getFirstDoseAt(), dayMask, minutesOfDay, timeZone
+            );
+            if (!isBiweeklyMatchDate(dayDate, anchorWeekSunday, dayMask)) {
+                return result;
+            }
+        } else {
+            int dayMask = type == ScheduleType.SPECIFIC_DAYS
+                    ? medication.getDaysOfWeekMask()
+                    : Medication.ALL_DAYS_MASK;
+            if ((dayMask & dayBit(toCalendarDayOfWeek(dayDate.getDayOfWeek()))) == 0) {
+                return result;
+            }
         }
+
         for (int minuteOfDay : minutesOfDay) {
-            Calendar candidateCal = (Calendar) dayCal.clone();
-            candidateCal.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60);
-            candidateCal.set(Calendar.MINUTE, minuteOfDay % 60);
-            long candidate = candidateCal.getTimeInMillis();
+            long candidate = toMillis(dayDate, minuteOfDay, timeZone);
             if (candidate >= dayStartMillis
                     && candidate >= medication.getFirstDoseAt()
                     && candidate < effectiveEnd) {
@@ -163,6 +249,81 @@ public final class NextDoseCalculator {
             }
         }
         return result;
+    }
+
+    private static int effectiveBiweeklyMask(Medication medication, TimeZone timeZone) {
+        int mask = medication.getDaysOfWeekMask() & Medication.ALL_DAYS_MASK;
+        if (mask != 0) {
+            return mask;
+        }
+        LocalDate anchor = toLocalDate(medication.getFirstDoseAt(), timeZone);
+        return dayBit(toCalendarDayOfWeek(anchor.getDayOfWeek()));
+    }
+
+    private static LocalDate biweeklyAnchorWeekSunday(
+            long firstDoseAt, int dayMask, int[] minutesOfDay, TimeZone timeZone
+    ) {
+        LocalDate startDate = toLocalDate(firstDoseAt, timeZone);
+        for (int offset = 0; offset < 14; offset++) {
+            LocalDate date = startDate.plusDays(offset);
+            if ((dayMask & dayBit(toCalendarDayOfWeek(date.getDayOfWeek()))) == 0) {
+                continue;
+            }
+            for (int minuteOfDay : minutesOfDay) {
+                if (toMillis(date, minuteOfDay, timeZone) >= firstDoseAt) {
+                    return startOfSundayWeek(date);
+                }
+            }
+        }
+        return startOfSundayWeek(startDate);
+    }
+
+    private static boolean isBiweeklyMatchDate(
+            LocalDate date, LocalDate anchorWeekSunday, int dayMask
+    ) {
+        if ((dayMask & dayBit(toCalendarDayOfWeek(date.getDayOfWeek()))) == 0) {
+            return false;
+        }
+        LocalDate candidateWeekSunday = startOfSundayWeek(date);
+        long daysDiff = ChronoUnit.DAYS.between(anchorWeekSunday, candidateWeekSunday);
+        if (daysDiff < 0L) {
+            return false;
+        }
+        long weeksDiff = daysDiff / 7L;
+        return (weeksDiff % 2L) == 0L;
+    }
+
+    private static LocalDate startOfSundayWeek(LocalDate date) {
+        int daysSinceSunday = date.getDayOfWeek().getValue() % 7;
+        return date.minusDays(daysSinceSunday);
+    }
+
+    private static LocalDate toLocalDate(long timestamp, TimeZone timeZone) {
+        Calendar cal = Calendar.getInstance(timeZone);
+        cal.setTimeInMillis(timestamp);
+        return LocalDate.of(
+                cal.get(Calendar.YEAR),
+                cal.get(Calendar.MONTH) + 1,
+                cal.get(Calendar.DAY_OF_MONTH)
+        );
+    }
+
+    private static long toMillis(LocalDate date, int minuteOfDay, TimeZone timeZone) {
+        Calendar cal = Calendar.getInstance(timeZone);
+        cal.set(Calendar.YEAR, date.getYear());
+        cal.set(Calendar.MONTH, date.getMonthValue() - 1);
+        cal.set(Calendar.DAY_OF_MONTH, date.getDayOfMonth());
+        cal.set(Calendar.HOUR_OF_DAY, minuteOfDay / 60);
+        cal.set(Calendar.MINUTE, minuteOfDay % 60);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        return cal.getTimeInMillis();
+    }
+
+    private static int toCalendarDayOfWeek(DayOfWeek dayOfWeek) {
+        return dayOfWeek == DayOfWeek.SUNDAY
+                ? Calendar.SUNDAY
+                : dayOfWeek.getValue() + 1;
     }
 
     public static int dayBit(int calendarDayOfWeek) {
