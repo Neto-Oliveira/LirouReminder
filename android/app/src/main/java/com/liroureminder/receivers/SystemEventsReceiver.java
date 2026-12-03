@@ -13,6 +13,8 @@ import com.liroureminder.model.OccurrenceState;
 import com.liroureminder.model.PendingSnooze;
 import com.liroureminder.reminders.BootInfo;
 import com.liroureminder.reminders.MedicationAlarmScheduler;
+import com.liroureminder.reminders.ModuleReminderCoordinator;
+import com.liroureminder.reminders.ModuleSettings;
 import com.liroureminder.reminders.ReconcileReason;
 import com.liroureminder.reminders.ReminderExecution;
 import com.liroureminder.reminders.SnoozeTiming;
@@ -70,6 +72,24 @@ public final class SystemEventsReceiver extends BroadcastReceiver {
 
         try (MedicationRepository repository = new MedicationRepository(context)) {
             MedicationAlarmScheduler scheduler = new MedicationAlarmScheduler(context);
+            ModuleSettings moduleSettings = new ModuleSettings(context);
+            if (!moduleSettings.isMedicationEnabled()) {
+                for (Medication medication : repository.findAll()) {
+                    for (long occurrence : repository.findOccurrenceTimes(medication.getId())) {
+                        scheduler.cancelBase(medication.getId(), occurrence);
+                        scheduler.cancelSnooze(medication.getId(), occurrence);
+                    }
+                }
+                for (PendingSnooze pending : repository.findPendingSnoozes()) {
+                    scheduler.cancelSnooze(
+                            pending.getMedicationId(), pending.getOccurrenceScheduledFor()
+                    );
+                    repository.deletePendingSnooze(pending.getReminderKey());
+                }
+                new com.liroureminder.reminders.MedicationNotifier(context).cancelAll();
+                ModuleReminderCoordinator.reconcile(context, reason);
+                return;
+            }
 
             for (Medication medication : repository.findActive()) {
                 try {
@@ -119,6 +139,7 @@ public final class SystemEventsReceiver extends BroadcastReceiver {
                     Log.e(TAG, "Falha ao restaurar adiamento " + pending.getReminderKey(), exception);
                 }
             }
+            ModuleReminderCoordinator.reconcile(context, reason);
         }
     }
 }

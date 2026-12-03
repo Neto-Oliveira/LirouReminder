@@ -8,7 +8,7 @@ APK nativo de lembretes locais de medicação. O aplicativo não possui conta, l
 - `minSdk 26`, `compileSdk 36` e `targetSdk 36`.
 - Android Gradle Plugin 8.10.0 e Gradle 8.11.1.
 - Namespace e application ID `com.liroureminder`.
-- Versão atual `versionCode 3` e `versionName 0.3.0`.
+- Versão atual `versionCode 4` e `versionName 0.4.0`.
 - Modo claro e escuro definidos por `values` e `values-night`, acompanhando a configuração do sistema.
 - Sem permissão `INTERNET`, com `android:allowBackup="false"`, `dataExtractionRules` e `fullBackupContent` bloqueando cópia externa dos dados locais de medicação.
 
@@ -25,6 +25,16 @@ APK nativo de lembretes locais de medicação. O aplicativo não possui conta, l
 - Notificações locais no canal `medication_reminders` com som original `res/raw/lirou_chime.wav` (PCM mono), padrão próprio de vibração e botões de ação **Tomei** e **Adiar 10 min**.
 - Ações idempotentes serializadas em executor único, com controle de revisão de agenda e preservação de adiamentos após reinicialização, mudança de relógio ou fuso horário.
 - Abstração `ReminderArea` com `MedicationReminderArea` já estruturada para futuras áreas independentes (com ícone, canal, cor e som próprios).
+
+## Novos módulos na versão 0.4.0
+
+- **Navegação por áreas**: `activity_shell` reúne Medicação, Rotina, Avaliações, Histórico e Configurações, com gestos horizontais e botões acessíveis.
+- **Rotina**: `ModulesDatabase` guarda atividades independentes por dia da semana, primeiro passo, duração e acompanhamento. `ModuleReminderCoordinator` calcula início e follow-up sem avisos retroativos.
+- **Avaliações**: provas, seminários, apresentações e trabalhos têm lembretes persistidos de 7, 5, 3 e 1 dia antes, com mensagens específicas por tipo e disparo idempotente.
+- **Histórico**: ações `STARTED` e `COMPLETED` são separadas; o `HeatmapView` mostra semanas arrastáveis e diferencia dias não programados.
+- **Configurações**: `ModuleSettings` mantém toggles por módulo. Desativar pausa alarmes e esconde a seção sem apagar bancos; reativar reconcilia apenas o que for futuro.
+- **Notificações por área**: canais e ícones `medication_reminders`, `routine_reminders` e `evaluation_reminders`, compartilhando o som local original e a vibração.
+- **Compatibilidade**: toda a estrutura de medicação da versão 0.3.0 permanece preservada, inclusive migrações e reconciliação de boot, relógio, fuso e permissões.
 
 ## Permissões e limitações dos alarmes
 

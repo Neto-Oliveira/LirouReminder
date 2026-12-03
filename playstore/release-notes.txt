@@ -1,6 +1,9 @@
-Nova versão 0.3.0 do LirouReminder com mais opções de frequência por dias.
+LirouReminder 0.4.0
 
-- Filtros rápidos na seleção de dias: Semanal, 1x semana, Quinzenal e Mensal;
-- Modo Mensal com seletor de dia do mês e ajuste automático em meses mais curtos;
-- Resumos mais claros nos cards e no próximo medicamento (ex.: 1x/semana, Quinzenal e Mensal);
-- Atualização segura preservando todos os medicamentos e horários já cadastrados no aparelho.
+- Nova área de rotina por dia da semana, com atividades, primeiro passo e horários independentes;
+- Notificações de início e acompanhamento de atividades, com Comecei, Concluí e Adiar 10 min;
+- Nova área de provas, seminários e apresentações, com lembretes de 7, 5, 3 e 1 dia antes;
+- Histórico com heatmap por atividade e dias não programados diferenciados;
+- Navegação por gestos entre as áreas;
+- Toggles para ativar ou pausar cada módulo sem apagar dados;
+- Mantém medicação, temas claro/escuro, armazenamento local e ausência de conta.

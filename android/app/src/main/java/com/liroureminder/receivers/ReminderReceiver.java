@@ -14,6 +14,7 @@ import com.liroureminder.model.PendingSnooze;
 import com.liroureminder.reminders.BootInfo;
 import com.liroureminder.reminders.MedicationAlarmScheduler;
 import com.liroureminder.reminders.MedicationNotifier;
+import com.liroureminder.reminders.ModuleSettings;
 import com.liroureminder.reminders.ReminderExecution;
 
 public final class ReminderReceiver extends BroadcastReceiver {
@@ -62,6 +63,12 @@ public final class ReminderReceiver extends BroadcastReceiver {
 
         MedicationAlarmScheduler scheduler = new MedicationAlarmScheduler(context);
         MedicationNotifier notifier = new MedicationNotifier(context);
+        if (!new ModuleSettings(context).isMedicationEnabled()) {
+            scheduler.cancelBase(medicationId, occurrenceScheduledFor);
+            scheduler.cancelSnooze(medicationId, occurrenceScheduledFor);
+            notifier.cancelOccurrence(medicationId, occurrenceScheduledFor);
+            return;
+        }
         try (MedicationRepository repository = new MedicationRepository(context)) {
             Medication medication = repository.findById(medicationId);
             if (medication == null || !medication.isActive()) {

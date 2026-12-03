@@ -32,6 +32,7 @@ import android.widget.Toast;
 
 import com.liroureminder.R;
 import com.liroureminder.data.MedicationRepository;
+import com.liroureminder.data.ModulesRepository;
 import com.liroureminder.model.DoseLogEntry;
 import com.liroureminder.model.DoseOccurrence;
 import com.liroureminder.model.LogType;
@@ -39,10 +40,13 @@ import com.liroureminder.model.Medication;
 import com.liroureminder.model.OccurrenceState;
 import com.liroureminder.model.PendingSnooze;
 import com.liroureminder.model.ScheduleType;
+import com.liroureminder.receivers.ModuleReminderReceiver;
 import com.liroureminder.receivers.SystemEventsReceiver;
 import com.liroureminder.reminders.HomeScheduleHelper;
 import com.liroureminder.reminders.MedicationAlarmScheduler;
 import com.liroureminder.reminders.MedicationNotifier;
+import com.liroureminder.reminders.ModuleNotifier;
+import com.liroureminder.reminders.ModuleSettings;
 import com.liroureminder.reminders.NextDoseCalculator;
 import com.liroureminder.reminders.ReconcileReason;
 import com.liroureminder.reminders.ReminderExecution;
@@ -89,6 +93,12 @@ public final class MainActivity extends Activity {
     private View fabAdd;
 
     private HomeScheduleHelper.HeroDose currentHeroDose;
+    private ModulesRepository modulesRepository;
+    private RoutineController routineController;
+    private EvaluationController evaluationController;
+    private HistoryController historyController;
+    private SettingsController settingsController;
+    private AreaNavigationController areaNavigation;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,23 +107,138 @@ public final class MainActivity extends Activity {
         alarmScheduler = new MedicationAlarmScheduler(this);
         notifier = new MedicationNotifier(this);
         notifier.createChannel();
-        setContentView(R.layout.activity_main);
+        modulesRepository = new ModulesRepository(this);
+        new ModuleNotifier(this).createChannels();
+        setContentView(R.layout.activity_shell);
         bindViews();
         applySystemBarInsets();
+        initializeModules();
         requestNotificationPermissionIfNeeded();
+    }
+
+    private void initializeModules() {
+        ModuleSettings moduleSettings = new ModuleSettings(this);
+        routineController = new RoutineController(this, modulesRepository);
+        evaluationController = new EvaluationController(this, modulesRepository);
+        historyController = new HistoryController(this, modulesRepository);
+
+        areaNavigation = new AreaNavigationController(
+                this,
+                findViewById(R.id.area_flipper),
+                findViewById(R.id.area_nav),
+                new AreaNavigationController.SettingsProvider() {
+                    @Override
+                    public boolean isMedicationEnabled() {
+                        return moduleSettings.isMedicationEnabled();
+                    }
+
+                    @Override
+                    public boolean isRoutineEnabled() {
+                        return moduleSettings.isRoutineEnabled();
+                    }
+
+                    @Override
+                    public boolean areEvaluationsEnabled() {
+                        return moduleSettings.isEvaluationsEnabled();
+                    }
+                },
+                this::refreshArea
+        );
+        settingsController = new SettingsController(
+                this,
+                new SettingsController.Store() {
+                    @Override
+                    public boolean isMedicationEnabled() {
+                        return moduleSettings.isMedicationEnabled();
+                    }
+
+                    @Override
+                    public boolean isRoutineEnabled() {
+                        return moduleSettings.isRoutineEnabled();
+                    }
+
+                    @Override
+                    public boolean areEvaluationsEnabled() {
+                        return moduleSettings.isEvaluationsEnabled();
+                    }
+
+                    @Override
+                    public void setMedicationEnabled(boolean enabled) {
+                        moduleSettings.setMedicationEnabled(enabled);
+                    }
+
+                    @Override
+                    public void setRoutineEnabled(boolean enabled) {
+                        moduleSettings.setRoutineEnabled(enabled);
+                    }
+
+                    @Override
+                    public void setEvaluationsEnabled(boolean enabled) {
+                        moduleSettings.setEvaluationsEnabled(enabled);
+                    }
+                },
+                () -> {
+                    areaNavigation.refresh();
+                    ReminderExecution.execute(() -> {
+                        synchronized (ReminderExecution.LOCK) {
+                            SystemEventsReceiver.reconcile(
+                                    getApplicationContext(), ReconcileReason.RESUME
+                            );
+                        }
+                        runOnUiThread(() -> refreshArea(AppArea.SETTINGS));
+                    });
+                }
+        );
+        areaNavigation.refresh();
+        handleAreaIntent(getIntent());
+    }
+
+    private void refreshArea(AppArea area) {
+        if (area == AppArea.ROUTINE) {
+            routineController.refresh();
+        } else if (area == AppArea.EVALUATIONS) {
+            evaluationController.refresh();
+        } else if (area == AppArea.HISTORY) {
+            historyController.refresh();
+        } else if (area == AppArea.SETTINGS) {
+            settingsController.refresh();
+        }
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         updatePermissionWarnings();
+        areaNavigation.refresh();
+        refreshArea(AppArea.ROUTINE);
+        refreshArea(AppArea.EVALUATIONS);
+        refreshArea(AppArea.HISTORY);
         reloadScreenAsync(true);
     }
 
     @Override
     protected void onDestroy() {
         repository.close();
+        modulesRepository.close();
         super.onDestroy();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleAreaIntent(intent);
+    }
+
+    private void handleAreaIntent(Intent intent) {
+        if (intent == null || areaNavigation == null) return;
+        String area = intent.getStringExtra(ModuleReminderReceiver.EXTRA_AREA);
+        if ("ROUTINE".equals(area)) {
+            areaNavigation.show(AppArea.ROUTINE);
+        } else if ("EVALUATIONS".equals(area)) {
+            areaNavigation.show(AppArea.EVALUATIONS);
+        } else if ("MEDICATION".equals(area)) {
+            areaNavigation.show(AppArea.MEDICATION);
+        }
     }
 
     private void bindViews() {

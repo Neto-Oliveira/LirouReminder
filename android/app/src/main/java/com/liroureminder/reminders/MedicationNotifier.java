@@ -146,7 +146,17 @@ public final class MedicationNotifier {
     }
 
     public void cancelAll() {
-        notificationManager.cancelAll();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            for (android.service.notification.StatusBarNotification item
+                    : notificationManager.getActiveNotifications()) {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                        || area.getChannelId().equals(item.getNotification().getChannelId())) {
+                    notificationManager.cancel(item.getTag(), item.getId());
+                }
+            }
+        } else {
+            notificationManager.cancelAll();
+        }
     }
 
     public String getChannelId() {

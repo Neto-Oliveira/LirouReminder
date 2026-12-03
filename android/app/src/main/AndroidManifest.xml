@@ -30,6 +30,10 @@
             android:enabled="true"
             android:exported="false" />
         <receiver
+            android:name=".receivers.ModuleReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+        <receiver
             android:name=".receivers.SystemEventsReceiver"
             android:enabled="true"
             android:exported="true">

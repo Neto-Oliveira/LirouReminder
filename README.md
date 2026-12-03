@@ -2,7 +2,7 @@
 
 Aplicativo móvel para organizar medicamentos, horários e lembretes em uma rotina simples e clara.
 
-> Status: em desenvolvimento. O primeiro módulo é dedicado aos lembretes de medicamentos (versão 0.3.0).
+> Status: em desenvolvimento. A versão 0.4.0 inclui medicação, rotina por dia da semana, avaliações e histórico.
 
 ## Sobre o projeto
 
@@ -24,7 +24,7 @@ python -m http.server 8000 --directory docs
 
 Depois, acesse `http://localhost:8000`.
 
-## Funcionalidades da versão 0.3.0
+## Funcionalidades da versão 0.4.0
 
 - Cadastro de medicamentos com nome, quantidade por dose e unidade (comprimido, cápsula, ml ou gotas);
 - Frequência configurável: intervalos em horas (como a cada 8 horas), horários fixos diários ou por dias (semanal, 1x semana, quinzenal e mensal);
@@ -34,11 +34,13 @@ Depois, acesse `http://localhost:8000`.
 - Notificações locais com som característico e vibração;
 - Ações **Tomei** e **Adiar 10 min** diretamente na notificação;
 - Reagendamento automático após reiniciar o aparelho ou alterar data, hora ou fuso;
-- Armazenamento local, sem conta e sem exigir conexão.
-
-## Próximos passos
-
-- Novas áreas de lembrete além de medicamentos, cada uma com notificação e ícone próprios.
+- Armazenamento local, sem conta e sem exigir conexão;
+- Navegação por gestos e botões entre Medicação, Rotina, Avaliações, Histórico e Configurações;
+- Atividades independentes por dia da semana, com primeiro passo, duração e acompanhamento configurável;
+- Notificações de início e acompanhamento de atividades, com ações Comecei, Concluí e Adiar 10 min;
+- Cadastro de provas, seminários, apresentações e trabalhos, com lembretes de 7, 5, 3 e 1 dia antes;
+- Heatmap de histórico por atividade, com dias programados, inícios e conclusões;
+- Toggles independentes para pausar cada módulo sem apagar dados ou histórico.
 
 ## Aplicativo Android
 
@@ -47,7 +49,7 @@ O diretório `android/` contém o aplicativo nativo em Java, sem exigir conta ou
 Configuração de build:
 
 - `minSdk 26` e `targetSdk 36`;
-- `versionCode 3` e `versionName 0.3.0`;
+- `versionCode 4` e `versionName 0.4.0`;
 - APK para download direto e AAB para a Play Store;
 - Assinatura de release configurada por `android/keystore.properties`, arquivo ignorado pelo Git;
 - Ferramentas locais em `.tooling/`, também ignoradas pelo Git.

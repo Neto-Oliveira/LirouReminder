@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_medication">Medicação</string>
+    <string name="nav_routine">Rotina</string>
+    <string name="nav_evaluations">Avaliações</string>
+    <string name="nav_history">Histórico</string>
+    <string name="nav_settings">Ajustes</string>
+
+    <string name="routine_title">Sua rotina</string>
+    <string name="routine_subtitle">Cada dia tem seu próprio ritmo.</string>
+    <string name="routine_add">Nova atividade</string>
+    <string name="routine_empty">Nenhuma atividade para este dia. Toque em Nova atividade para começar.</string>
+    <string name="routine_form_add">Nova atividade</string>
+    <string name="routine_form_edit">Editar atividade</string>
+    <string name="routine_name_label">O que você vai fazer?</string>
+    <string name="routine_name_hint">Ex.: Estudar</string>
+    <string name="routine_first_step_label">Primeiro passo, se quiser</string>
+    <string name="routine_first_step_hint">Ex.: Abrir o caderno</string>
+    <string name="routine_start_label">Horário de início</string>
+    <string name="routine_duration_label">Duração em minutos</string>
+    <string name="routine_followup_label">Perguntar novamente depois de quantos minutos?</string>
+    <string name="routine_error_name">Informe o nome da atividade.</string>
+    <string name="routine_error_duration">Informe uma duração maior que zero.</string>
+    <string name="routine_error_followup">Informe um acompanhamento maior que zero.</string>
+    <string name="routine_first_step_value">Primeiro passo: %1$s</string>
+    <string name="routine_time_value">%1$s · %2$d min · acompanhamento em %3$d min</string>
+    <string name="routine_started">Comecei</string>
+    <string name="routine_completed">Concluí</string>
+    <string name="routine_snoozed">Adiar 10 min</string>
+    <string name="routine_started_toast">Início registrado.</string>
+    <string name="routine_completed_toast">Atividade concluída.</string>
+    <string name="routine_channel_name">Rotina</string>
+    <string name="routine_channel_description">Avisos das atividades da sua rotina</string>
+    <string name="routine_notification_start">Hora de começar: %1$s</string>
+    <string name="routine_notification_first_step">Primeiro passo: %1$s</string>
+    <string name="routine_notification_followup">E aí, já começou %1$s?</string>
+    <string name="routine_notification_snoozed">Lembrete adiado: %1$s</string>
+    <string name="routine_notification_progress">Escolha uma ação para registrar seu progresso.</string>
+
+    <string name="evaluations_title">Provas e avaliações</string>
+    <string name="evaluations_subtitle">Prepare-se um pouco de cada vez.</string>
+    <string name="evaluation_add">Nova avaliação</string>
+    <string name="evaluations_empty">Nenhuma avaliação cadastrada.</string>
+    <string name="evaluation_form_add">Nova avaliação</string>
+    <string name="evaluation_form_edit">Editar avaliação</string>
+    <string name="evaluation_title_label">Título da avaliação</string>
+    <string name="evaluation_title_hint">Ex.: Prova de Matemática</string>
+    <string name="evaluation_subject_label">Disciplina ou assunto</string>
+    <string name="evaluation_subject_hint">Ex.: Matemática</string>
+    <string name="evaluation_type_label">Tipo</string>
+    <string name="evaluation_date_label">Data e horário</string>
+    <string name="evaluation_notes_label">Observações, se quiser</string>
+    <string name="evaluation_error_title">Informe o título da avaliação.</string>
+    <string name="evaluation_error_date">Escolha uma data futura.</string>
+    <string name="evaluation_type_exam">Prova</string>
+    <string name="evaluation_type_seminar">Seminário</string>
+    <string name="evaluation_type_presentation">Apresentação</string>
+    <string name="evaluation_type_work">Trabalho</string>
+    <string name="evaluation_channel_name">Avaliações</string>
+    <string name="evaluation_channel_description">Lembretes de preparação para provas e apresentações</string>
+
+    <string name="module_history_title">Seu histórico</string>
+    <string name="module_history_summary">Cada atividade tem sua própria trajetória. Arraste os quadros para ver as semanas.</string>
+    <string name="module_history_legend">Claro: sem registro · Azul claro: comecei · Azul: concluí · Vazio: não programado</string>
+    <string name="module_history_empty">Cadastre atividades na Rotina para começar seu histórico.</string>
+    <string name="module_history_activity_summary">%1$d concluídas · sequência atual %2$d · melhor sequência %3$d</string>
+    <string name="module_history_started_count">%1$d inícios</string>
+
+    <string name="settings_title">Configurações</string>
+    <string name="settings_subtitle">Use somente o que faz sentido para você.</string>
+    <string name="settings_medication">Lembretes de medicação</string>
+    <string name="settings_routine">Rotina por dia da semana</string>
+    <string name="settings_evaluations">Provas e avaliações</string>
+    <string name="settings_modules_note">Ao desativar uma área, seus avisos são pausados e a seção deixa de aparecer. Dados e histórico são preservados.</string>
+    <string name="settings_theme_note">O tema claro ou escuro acompanha a configuração do aparelho.</string>
+    <string name="delete_item_title">Excluir item</string>
+    <string name="delete_item_message">Excluir %1$s? Os alarmes desse item serão cancelados, mas o histórico disponível será preservado quando possível.</string>
+    <string name="state_value">Estado: %1$s</string>
+</resources>
