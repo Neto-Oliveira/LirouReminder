@@ -120,6 +120,14 @@
     <string name="history_day_tap_summary">%1$s: %2$s</string>
     <string name="history_heatmap_a11y_routine">Histórico da atividade %1$s</string>
     <string name="history_heatmap_a11y_medication">Histórico de medicações</string>
+    <string name="history_zoom_label">Tamanho do quadro</string>
+    <string name="history_zoom_out_symbol">−</string>
+    <string name="history_zoom_in_symbol">+</string>
+    <string name="history_zoom_out_desc">Diminuir tamanho dos quadrados do histórico</string>
+    <string name="history_zoom_in_desc">Aumentar tamanho dos quadrados do histórico</string>
+    <string name="history_zoom_reset_desc">Zoom em %1$d%%. Toque para restaurar para 100%%</string>
+    <string name="history_zoom_percent">%1$d%%</string>
+    <string name="history_zoom_announced">Zoom do histórico em %1$d%%</string>
 
     <string name="settings_title">Configurações</string>
     <string name="settings_subtitle">Use somente o que faz sentido para você.</string>

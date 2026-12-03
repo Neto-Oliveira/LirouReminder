@@ -9,21 +9,40 @@ import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewParent;
 
 import com.liroureminder.R;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Heatmap de histórico estilo GitHub com colunas semanais, rótulos de mês no topo e
+ * Heatmap de histórico estilo GitHub com colunas semanais, rótulos de mês no topo,
+ * suporte a zoom suave (pinça e botões) com números dos dias em alto contraste e
  * alinhamento real por dia da semana (linha 0 = segunda-feira .. linha 6 = domingo).
  */
 public final class HeatmapView extends View {
     public static final int DEFAULT_WEEKS = 26;
+    public static final float MIN_ZOOM = 0.75f;
+    public static final float DEFAULT_ZOOM = 1.0f;
+    public static final float MAX_ZOOM = 2.0f;
+    public static final float ZOOM_STEP = 0.25f;
+    public static final float DAY_NUMBER_ZOOM_THRESHOLD = 1.35f;
+
     private static final int DAYS_PER_WEEK = 7;
+    private static final float[] ZOOM_PRESET_STEPS = {0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
+    private static final float ZOOM_EPSILON = 0.002f;
+    private static final int CONTRAST_LIGHT_TEXT = 0xFFFFFFFF;
+    private static final int CONTRAST_DARK_TEXT = 0xFF13102B;
+    private static final String[] DAY_NUMBER_LABELS = {
+            "", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
+            "11", "12", "13", "14", "15", "16", "17", "18", "19", "20",
+            "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31"
+    };
 
     public enum Status {
         NOT_SCHEDULED,
@@ -39,27 +58,64 @@ public final class HeatmapView extends View {
         void onDayClick(int dayIndex, Status status);
     }
 
+    public interface OnZoomChangeListener {
+        /**
+         * Notifica mudanças de zoom no heatmap.
+         *
+         * @param view      o heatmap que mudou
+         * @param oldZoom   fator anterior
+         * @param newZoom   novo fator já limitado entre {@link #MIN_ZOOM} e {@link #MAX_ZOOM}
+         * @param focusX    coordenada X local do ponto focal (em px) quando originado de pinça
+         * @param fromPinch {@code true} se originado de gesto de pinça do usuário
+         */
+        void onZoomChanged(
+                HeatmapView view, float oldZoom, float newZoom, float focusX, boolean fromPinch
+        );
+
+        /** Notifica o fim de um gesto de pinça para persistir o zoom final. */
+        default void onZoomGestureEnd(HeatmapView view, float finalZoom) {
+        }
+    }
+
     private final Paint cellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint selectedBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint monthLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dayNumberPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF cellRect = new RectF();
     private final int[] statusColors = new int[Status.values().length];
+    private final int[] statusDayNumberColors = new int[Status.values().length];
+    private final List<WeekdayAxisView> attachedAxes = new ArrayList<>();
+    private final ScaleGestureDetector scaleGestureDetector;
 
-    private final int cellSizePx;
-    private final int cellGapPx;
-    private final float cornerRadiusPx;
-    private final int monthHeaderHeightPx;
+    private final float baseCellSizePx;
+    private final float baseCellGapPx;
+    private final float baseCornerRadiusPx;
+    private final float baseMonthHeaderHeightPx;
+    private final float baseMonthTextSizePx;
+    private final float monthBaselineBottomOffsetPx;
+    private final float monthLabelMinGapPx;
+    private final float minDayNumberTextSizePx;
     private final int touchSlop;
 
+    private float zoomFactor = DEFAULT_ZOOM;
+    private int cellSizePx;
+    private int cellGapPx;
+    private float cornerRadiusPx;
+    private int monthHeaderHeightPx;
+
     private Status[] days = new Status[0];
+    private int[] dayNumbers = new int[0];
     private String[] monthLabels = new String[0];
     private int weeks = DEFAULT_WEEKS;
     private int endDayOfWeekIso = DAYS_PER_WEEK; // 1 = Seg .. 7 = Dom
     private OnDayClickListener onDayClickListener;
+    private OnZoomChangeListener onZoomChangeListener;
+    private boolean zoomEnabled = true;
     private String accessibilityTitle;
     private int pressedDayIndex = -1;
     private int selectedDayIndex = -1;
+    private boolean pinchOccurredInGesture;
     private float downX;
     private float downY;
 
@@ -74,26 +130,30 @@ public final class HeatmapView extends View {
     public HeatmapView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
 
-        cellSizePx = dimension(TypedValue.COMPLEX_UNIT_DIP, 14f);
-        cellGapPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 3.5f);
-        cornerRadiusPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 3.5f);
-        monthHeaderHeightPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 18f);
+        baseCellSizePx = dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 14f);
+        baseCellGapPx = dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 3.5f);
+        baseCornerRadiusPx = dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 3.5f);
+        baseMonthHeaderHeightPx = dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 18f);
+        baseMonthTextSizePx = dimensionFloat(TypedValue.COMPLEX_UNIT_SP, 10f);
+        monthBaselineBottomOffsetPx = dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 5f);
+        monthLabelMinGapPx = dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 4f);
+        minDayNumberTextSizePx = dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 8f);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
         cellPaint.setStyle(Paint.Style.FILL);
         borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(dimension(TypedValue.COMPLEX_UNIT_DIP, 0.75f));
+        borderPaint.setStrokeWidth(dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 0.75f));
         borderPaint.setColor(Color.TRANSPARENT);
 
         selectedBorderPaint.setStyle(Paint.Style.STROKE);
-        selectedBorderPaint.setStrokeWidth(dimension(TypedValue.COMPLEX_UNIT_DIP, 1.8f));
+        selectedBorderPaint.setStrokeWidth(dimensionFloat(TypedValue.COMPLEX_UNIT_DIP, 1.8f));
         selectedBorderPaint.setColor(context.getColor(R.color.color_text_primary));
 
-        monthLabelPaint.setTextSize(TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_SP, 10f, getResources().getDisplayMetrics()
-        ));
         monthLabelPaint.setTypeface(Typeface.DEFAULT_BOLD);
         monthLabelPaint.setColor(context.getColor(R.color.color_text_secondary));
+
+        dayNumberPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        dayNumberPaint.setTextAlign(Paint.Align.CENTER);
 
         statusColors[Status.NOT_SCHEDULED.ordinal()] = context.getColor(R.color.heatmap_not_scheduled);
         statusColors[Status.NO_RECORD.ordinal()] = context.getColor(R.color.heatmap_no_record);
@@ -101,9 +161,171 @@ public final class HeatmapView extends View {
         statusColors[Status.STARTED.ordinal()] = context.getColor(R.color.heatmap_started);
         statusColors[Status.RESCUE_COMPLETED.ordinal()] = context.getColor(R.color.heatmap_rescue);
         statusColors[Status.COMPLETED.ordinal()] = context.getColor(R.color.heatmap_completed);
+        refreshDayNumberContrastColors();
 
+        scaleGestureDetector = new ScaleGestureDetector(
+                context,
+                new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                    @Override
+                    public boolean onScaleBegin(ScaleGestureDetector detector) {
+                        if (!zoomEnabled) {
+                            return false;
+                        }
+                        pinchOccurredInGesture = true;
+                        clearPressedDay();
+                        disallowParentIntercept(true);
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onScale(ScaleGestureDetector detector) {
+                        if (!zoomEnabled) {
+                            return false;
+                        }
+                        float nextZoom = clampZoom(zoomFactor * detector.getScaleFactor());
+                        if (Math.abs(nextZoom - zoomFactor) >= ZOOM_EPSILON) {
+                            applyZoomInternal(nextZoom, detector.getFocusX(), true);
+                        }
+                        return true;
+                    }
+
+                    @Override
+                    public void onScaleEnd(ScaleGestureDetector detector) {
+                        if (onZoomChangeListener != null) {
+                            onZoomChangeListener.onZoomGestureEnd(HeatmapView.this, zoomFactor);
+                        }
+                    }
+                }
+        );
+        scaleGestureDetector.setQuickScaleEnabled(false);
+
+        updateScaledMetrics();
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         updateAccessibilityDescription();
+    }
+
+    /** Limita qualquer valor de zoom ao intervalo suportado [{@link #MIN_ZOOM}, {@link #MAX_ZOOM}]. */
+    public static float clampZoom(float zoom) {
+        if (Float.isNaN(zoom) || Float.isInfinite(zoom)) {
+            return DEFAULT_ZOOM;
+        }
+        return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom));
+    }
+
+    /** Avança ou recua o zoom para o próximo degrau discreto de 25%. */
+    public static float stepZoom(float currentZoom, int direction) {
+        float clamped = clampZoom(currentZoom);
+        if (direction > 0) {
+            for (float step : ZOOM_PRESET_STEPS) {
+                if (step > clamped + 0.01f) {
+                    return step;
+                }
+            }
+            return MAX_ZOOM;
+        }
+        if (direction < 0) {
+            for (int i = ZOOM_PRESET_STEPS.length - 1; i >= 0; i--) {
+                if (ZOOM_PRESET_STEPS[i] < clamped - 0.01f) {
+                    return ZOOM_PRESET_STEPS[i];
+                }
+            }
+            return MIN_ZOOM;
+        }
+        return clamped;
+    }
+
+    /** Converte o fator de zoom em porcentagem inteira (ex.: 1.25f -> 125). */
+    public static int zoomPercent(float zoom) {
+        return Math.round(clampZoom(zoom) * 100f);
+    }
+
+    /** Indica se o zoom atual é grande o suficiente para exibir o número do dia dentro do quadrado. */
+    public static boolean shouldShowDayNumbers(float zoom) {
+        return clampZoom(zoom) >= DAY_NUMBER_ZOOM_THRESHOLD;
+    }
+
+    /** Escala uma dimensão base pelo fator de zoom respeitando um tamanho mínimo em pixels. */
+    public static int scaledDimension(float basePx, float zoom, int minPx) {
+        return Math.max(minPx, Math.round(basePx * clampZoom(zoom)));
+    }
+
+    /**
+     * Calcula o novo {@code scrollX} de um {@code HorizontalScrollView} após mudar o zoom,
+     * preservando o ponto focal sob os dedos ou o centro/borda desejada.
+     */
+    public static int computeZoomedScrollX(
+            int currentScrollX,
+            float focalXInView,
+            float oldScale,
+            float newScale,
+            int newContentWidth,
+            int viewportWidth
+    ) {
+        int maxScroll = Math.max(0, newContentWidth - Math.max(0, viewportWidth));
+        if (maxScroll == 0) {
+            return 0;
+        }
+        float safeOld = Math.max(0.01f, clampZoom(oldScale));
+        float safeNew = clampZoom(newScale);
+        float ratio = safeNew / safeOld;
+        float focalInViewport = focalXInView - currentScrollX;
+        int desired = Math.round(focalXInView * ratio - focalInViewport);
+        return Math.max(0, Math.min(maxScroll, desired));
+    }
+
+    /**
+     * Escolhe entre texto claro e escuro aquele com maior contraste WCAG sobre {@code backgroundColor}.
+     */
+    public static int contrastingTextColor(int backgroundColor, int lightTextColor, int darkTextColor) {
+        double lightContrast = contrastRatio(backgroundColor, lightTextColor);
+        double darkContrast = contrastRatio(backgroundColor, darkTextColor);
+        return lightContrast >= darkContrast ? lightTextColor : darkTextColor;
+    }
+
+    /** Calcula a razão de contraste WCAG 2.x (entre 1.0 e 21.0) para duas cores RGB opacas. */
+    public static double contrastRatio(int colorA, int colorB) {
+        double lumA = relativeLuminance(colorA);
+        double lumB = relativeLuminance(colorB);
+        double lighter = Math.max(lumA, lumB);
+        double darker = Math.min(lumA, lumB);
+        return (lighter + 0.05d) / (darker + 0.05d);
+    }
+
+    static double relativeLuminance(int argb) {
+        double r = linearizeChannel(((argb >> 16) & 0xFF) / 255.0d);
+        double g = linearizeChannel(((argb >> 8) & 0xFF) / 255.0d);
+        double b = linearizeChannel((argb & 0xFF) / 255.0d);
+        return 0.2126d * r + 0.7152d * g + 0.0722d * b;
+    }
+
+    private static double linearizeChannel(double channel) {
+        return channel <= 0.03928d
+                ? channel / 12.92d
+                : Math.pow((channel + 0.055d) / 1.055d, 2.4d);
+    }
+
+    public float getZoomFactor() {
+        return zoomFactor;
+    }
+
+    public void setZoomEnabled(boolean enabled) {
+        this.zoomEnabled = enabled;
+    }
+
+    public void setOnZoomChangeListener(OnZoomChangeListener listener) {
+        this.onZoomChangeListener = listener;
+    }
+
+    /**
+     * Ajusta programaticamente o fator de zoom (sem disparar callback de pinça).
+     * Atualiza layout, eixo de dias da semana vinculado e redesenha a grade.
+     */
+    public void setZoomFactor(float zoom) {
+        float clamped = clampZoom(zoom);
+        if (Math.abs(clamped - zoomFactor) < ZOOM_EPSILON) {
+            return;
+        }
+        applyZoomInternal(clamped, 0f, false);
     }
 
     public int getCellSizePx() {
@@ -118,6 +340,10 @@ public final class HeatmapView extends View {
         return monthLabels.length > 0 ? monthHeaderHeightPx : 0;
     }
 
+    public int getDesiredGridWidth() {
+        return desiredGridWidth();
+    }
+
     public void setAccessibilityTitle(String title) {
         this.accessibilityTitle = title;
         updateAccessibilityDescription();
@@ -127,7 +353,7 @@ public final class HeatmapView extends View {
      * Compatibilidade retroativa: assume que o último item cai no domingo (ISO 7).
      */
     public void setData(List<Status> days, int weeks) {
-        setData(days, weeks, DAYS_PER_WEEK, null);
+        setData(days, weeks, DAYS_PER_WEEK, null, null);
     }
 
     /**
@@ -139,6 +365,20 @@ public final class HeatmapView extends View {
             int weeks,
             int endDayOfWeekIso,
             List<String> weekMonthLabels
+    ) {
+        setData(days, weeks, endDayOfWeekIso, weekMonthLabels, null);
+    }
+
+    /**
+     * Substitui os dados incluindo opcionalmente o número do dia do mês (1..31) de cada célula,
+     * exibido dentro dos quadrados quando o zoom atinge {@link #DAY_NUMBER_ZOOM_THRESHOLD}.
+     */
+    public void setData(
+            List<Status> days,
+            int weeks,
+            int endDayOfWeekIso,
+            List<String> weekMonthLabels,
+            List<Integer> dayOfMonthNumbers
     ) {
         Objects.requireNonNull(days, "days == null");
         if (weeks <= 0 || weeks > Integer.MAX_VALUE / DAYS_PER_WEEK) {
@@ -158,7 +398,17 @@ public final class HeatmapView extends View {
             copy[i] = Objects.requireNonNull(days.get(i), "days não pode conter null");
         }
 
+        int[] copiedDayNumbers = new int[0];
+        if (dayOfMonthNumbers != null && dayOfMonthNumbers.size() == days.size()) {
+            copiedDayNumbers = new int[days.size()];
+            for (int i = 0; i < days.size(); i++) {
+                Integer val = dayOfMonthNumbers.get(i);
+                copiedDayNumbers[i] = val != null ? val : 0;
+            }
+        }
+
         this.days = copy;
+        this.dayNumbers = copiedDayNumbers;
         this.weeks = weeks;
         this.endDayOfWeekIso = endDayOfWeekIso;
         if (weekMonthLabels != null && !weekMonthLabels.isEmpty()) {
@@ -169,6 +419,7 @@ public final class HeatmapView extends View {
         pressedDayIndex = -1;
         selectedDayIndex = -1;
         updateAccessibilityDescription();
+        syncAttachedAxes();
         requestLayout();
         invalidate();
     }
@@ -183,6 +434,7 @@ public final class HeatmapView extends View {
         statusColors[Status.NO_RECORD.ordinal()] = noRecordColor;
         statusColors[Status.STARTED.ordinal()] = startedColor;
         statusColors[Status.COMPLETED.ordinal()] = completedColor;
+        refreshDayNumberContrastColors();
         invalidate();
     }
 
@@ -200,6 +452,7 @@ public final class HeatmapView extends View {
         statusColors[Status.STARTED.ordinal()] = startedColor;
         statusColors[Status.RESCUE_COMPLETED.ordinal()] = rescueCompletedColor;
         statusColors[Status.COMPLETED.ordinal()] = completedColor;
+        refreshDayNumberContrastColors();
         invalidate();
     }
 
@@ -252,18 +505,28 @@ public final class HeatmapView extends View {
         float radius = Math.min(cornerRadiusPx, cellSizePx / 2f);
         float borderInset = borderPaint.getStrokeWidth() / 2f;
         float selectedInset = selectedBorderPaint.getStrokeWidth() / 2f;
+        boolean drawDayNumbers = shouldShowDayNumbers(zoomFactor) && dayNumbers.length == days.length;
+        float dayNumberTextCenterOffset = 0f;
+        if (drawDayNumbers) {
+            Paint.FontMetrics dayFm = dayNumberPaint.getFontMetrics();
+            dayNumberTextCenterOffset = -(dayFm.ascent + dayFm.descent) / 2f;
+        }
 
-        // Rótulos de mês ao longo do topo das colunas
+        // Rótulos de mês ao longo do topo das colunas (com proteção contra sobreposição em zoom compacto)
         if (headerHeight > 0) {
             Paint.FontMetrics fm = monthLabelPaint.getFontMetrics();
-            float baseline = getPaddingTop() + headerHeight - dimension(TypedValue.COMPLEX_UNIT_DIP, 5f)
+            float baseline = getPaddingTop() + headerHeight - monthBaselineBottomOffsetPx
                     - Math.max(0f, fm.bottom / 2f);
             int limit = Math.min(weeks, monthLabels.length);
+            float lastRightX = Float.NEGATIVE_INFINITY;
             for (int col = 0; col < limit; col++) {
                 String label = monthLabels[col];
                 if (label != null && !label.isEmpty()) {
                     float x = getPaddingLeft() + col * stride;
-                    canvas.drawText(label, x, baseline, monthLabelPaint);
+                    if (x >= lastRightX + monthLabelMinGapPx) {
+                        canvas.drawText(label, x, baseline, monthLabelPaint);
+                        lastRightX = x + monthLabelPaint.measureText(label);
+                    }
                 }
             }
         }
@@ -274,13 +537,14 @@ public final class HeatmapView extends View {
         for (int slot = 0; slot <= lastSlot; slot++) {
             int dayIndex = slot - firstDaySlot;
             Status status = dayIndex >= 0 ? days[dayIndex] : Status.NOT_SCHEDULED;
+            int statusOrdinal = status.ordinal();
             int column = slot / DAYS_PER_WEEK;
             int row = slot % DAYS_PER_WEEK;
             float left = getPaddingLeft() + column * stride;
             float top = getPaddingTop() + headerHeight + row * stride;
 
             cellRect.set(left, top, left + cellSizePx, top + cellSizePx);
-            cellPaint.setColor(statusColors[status.ordinal()]);
+            cellPaint.setColor(statusColors[statusOrdinal]);
             canvas.drawRoundRect(cellRect, radius, radius, cellPaint);
 
             if (dayIndex >= 0 && dayIndex == selectedDayIndex) {
@@ -300,52 +564,110 @@ public final class HeatmapView extends View {
                         borderPaint
                 );
             }
+
+            if (drawDayNumbers && dayIndex >= 0) {
+                int dayOfMonth = dayNumbers[dayIndex];
+                if (dayOfMonth >= 1 && dayOfMonth < DAY_NUMBER_LABELS.length) {
+                    dayNumberPaint.setColor(statusDayNumberColors[statusOrdinal]);
+                    float centerX = left + cellSizePx / 2f;
+                    float centerY = top + cellSizePx / 2f + dayNumberTextCenterOffset;
+                    canvas.drawText(DAY_NUMBER_LABELS[dayOfMonth], centerX, centerY, dayNumberPaint);
+                }
+            }
         }
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (onDayClickListener == null || !isEnabled()) {
+        if (!isEnabled() || (!zoomEnabled && onDayClickListener == null)) {
             return super.onTouchEvent(event);
         }
 
-        switch (event.getActionMasked()) {
+        int action = event.getActionMasked();
+
+        if (zoomEnabled) {
+            if (event.getPointerCount() >= 2) {
+                pinchOccurredInGesture = true;
+                clearPressedDay();
+                disallowParentIntercept(true);
+            }
+            scaleGestureDetector.onTouchEvent(event);
+            if (scaleGestureDetector.isInProgress()) {
+                pinchOccurredInGesture = true;
+                clearPressedDay();
+                disallowParentIntercept(true);
+            }
+        }
+
+        switch (action) {
             case MotionEvent.ACTION_DOWN:
+                pinchOccurredInGesture = false;
                 downX = event.getX();
                 downY = event.getY();
-                pressedDayIndex = dayIndexAt(downX, downY);
+                pressedDayIndex = onDayClickListener != null ? dayIndexAt(downX, downY) : -1;
                 if (pressedDayIndex >= 0) {
                     setPressed(true);
+                }
+                return true;
+
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (zoomEnabled) {
+                    pinchOccurredInGesture = true;
+                    clearPressedDay();
+                    disallowParentIntercept(true);
+                }
+                return true;
+
+            case MotionEvent.ACTION_MOVE:
+                if (pinchOccurredInGesture
+                        || (zoomEnabled && (event.getPointerCount() >= 2 || scaleGestureDetector.isInProgress()))) {
+                    clearPressedDay();
+                    disallowParentIntercept(true);
                     return true;
                 }
-                return false;
-            case MotionEvent.ACTION_MOVE:
                 if (pressedDayIndex >= 0
                         && (Math.abs(event.getX() - downX) > touchSlop
                         || Math.abs(event.getY() - downY) > touchSlop)) {
                     clearPressedDay();
                 }
-                return pressedDayIndex >= 0;
-            case MotionEvent.ACTION_UP:
-                int clickedDayIndex = dayIndexAt(event.getX(), event.getY());
-                if (pressedDayIndex >= 0 && clickedDayIndex == pressedDayIndex) {
-                    int dayIndex = pressedDayIndex;
-                    Status status = days[dayIndex];
-                    OnDayClickListener listener = onDayClickListener;
-                    selectedDayIndex = dayIndex;
-                    clearPressedDay();
-                    invalidate();
-                    performClick();
-                    if (listener != null) {
-                        listener.onDayClick(dayIndex, status);
-                    }
-                } else {
-                    clearPressedDay();
+                return pressedDayIndex >= 0 || zoomEnabled;
+
+            case MotionEvent.ACTION_POINTER_UP:
+                if (pinchOccurredInGesture) {
+                    disallowParentIntercept(true);
                 }
                 return true;
-            case MotionEvent.ACTION_CANCEL:
+
+            case MotionEvent.ACTION_UP: {
+                disallowParentIntercept(false);
+                boolean wasPinch = pinchOccurredInGesture;
+                pinchOccurredInGesture = false;
+                if (!wasPinch && onDayClickListener != null && pressedDayIndex >= 0) {
+                    int clickedDayIndex = dayIndexAt(event.getX(), event.getY());
+                    if (clickedDayIndex == pressedDayIndex) {
+                        int dayIndex = pressedDayIndex;
+                        Status status = days[dayIndex];
+                        OnDayClickListener listener = onDayClickListener;
+                        selectedDayIndex = dayIndex;
+                        clearPressedDay();
+                        invalidate();
+                        performClick();
+                        if (listener != null) {
+                            listener.onDayClick(dayIndex, status);
+                        }
+                        return true;
+                    }
+                }
                 clearPressedDay();
                 return true;
+            }
+
+            case MotionEvent.ACTION_CANCEL:
+                disallowParentIntercept(false);
+                pinchOccurredInGesture = false;
+                clearPressedDay();
+                return true;
+
             default:
                 return true;
         }
@@ -362,13 +684,56 @@ public final class HeatmapView extends View {
      * HorizontalScrollView sem sumir ao rolar as semanas.
      */
     public View createWeekdayAxisView() {
-        return new WeekdayAxisView(getContext(), this);
+        WeekdayAxisView axis = new WeekdayAxisView(getContext(), this);
+        attachedAxes.add(axis);
+        return axis;
     }
 
-    private int dimension(int unit, float value) {
-        return Math.round(TypedValue.applyDimension(
-                unit, value, getResources().getDisplayMetrics()
-        ));
+    private void applyZoomInternal(float newZoom, float focusX, boolean fromPinch) {
+        float oldZoom = zoomFactor;
+        zoomFactor = newZoom;
+        updateScaledMetrics();
+        syncAttachedAxes();
+        requestLayout();
+        invalidate();
+        if (onZoomChangeListener != null) {
+            onZoomChangeListener.onZoomChanged(this, oldZoom, newZoom, focusX, fromPinch);
+        }
+    }
+
+    private void updateScaledMetrics() {
+        cellSizePx = scaledDimension(baseCellSizePx, zoomFactor, 1);
+        cellGapPx = scaledDimension(baseCellGapPx, zoomFactor, 1);
+        cornerRadiusPx = Math.max(1f, baseCornerRadiusPx * zoomFactor);
+        float headerScale = Math.max(0.95f, Math.min(1.2f, 0.85f + 0.15f * zoomFactor));
+        monthHeaderHeightPx = Math.max(1, Math.round(baseMonthHeaderHeightPx * headerScale));
+        monthLabelPaint.setTextSize(baseMonthTextSizePx * headerScale);
+        dayNumberPaint.setTextSize(Math.max(minDayNumberTextSizePx, cellSizePx * 0.48f));
+    }
+
+    private void syncAttachedAxes() {
+        for (WeekdayAxisView axis : attachedAxes) {
+            axis.syncWithHeatmap();
+        }
+    }
+
+    private void refreshDayNumberContrastColors() {
+        for (int i = 0; i < statusColors.length; i++) {
+            statusDayNumberColors[i] = contrastingTextColor(
+                    statusColors[i], CONTRAST_LIGHT_TEXT, CONTRAST_DARK_TEXT
+            );
+        }
+    }
+
+    private void disallowParentIntercept(boolean disallow) {
+        ViewParent parent = getParent();
+        if (parent != null) {
+            parent.requestDisallowInterceptTouchEvent(disallow);
+        }
+    }
+
+    private float dimensionFloat(int unit, float value) {
+        return TypedValue.applyDimension(unit, value, getResources().getDisplayMetrics());
     }
 
     private int desiredGridWidth() {
@@ -450,21 +815,40 @@ public final class HeatmapView extends View {
         private static final String[] INITIALS = {"S", "T", "Q", "Q", "S", "S", "D"};
         private final HeatmapView heatmap;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int axisWidthPx;
+        private final float baseTextSizePx;
+        private final float baseAxisWidthPx;
+        private int axisWidthPx;
 
         WeekdayAxisView(Context context, HeatmapView heatmap) {
             super(context);
             this.heatmap = heatmap;
-            paint.setTextSize(TypedValue.applyDimension(
+            baseTextSizePx = TypedValue.applyDimension(
                     TypedValue.COMPLEX_UNIT_SP, 10f, getResources().getDisplayMetrics()
-            ));
+            );
+            baseAxisWidthPx = TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, 18f, getResources().getDisplayMetrics()
+            );
             paint.setTypeface(Typeface.DEFAULT_BOLD);
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setColor(context.getColor(R.color.color_text_secondary));
-            axisWidthPx = Math.round(TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP, 18f, getResources().getDisplayMetrics()
-            ));
+            updateTypography();
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        void syncWithHeatmap() {
+            updateTypography();
+            requestLayout();
+            invalidate();
+        }
+
+        private void updateTypography() {
+            float zoom = heatmap.getZoomFactor();
+            float textScale = Math.max(0.92f, Math.min(1.25f, 0.8f + 0.2f * zoom));
+            paint.setTextSize(baseTextSizePx * textScale);
+            axisWidthPx = Math.max(
+                    Math.round(baseAxisWidthPx),
+                    Math.round(baseAxisWidthPx * textScale)
+            );
         }
 
         @Override

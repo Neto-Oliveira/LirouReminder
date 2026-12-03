@@ -303,6 +303,7 @@ function initPhoneStories() {
   const medTakeBtn = carousel.querySelector('[data-med-take]');
   const medTakeLabel = carousel.querySelector('[data-med-take-label]');
   const medSnoozeBtn = carousel.querySelector('[data-med-snooze]');
+  const medBtnRow = medTakeBtn ? medTakeBtn.closest('.app-btn-row') : null;
   const medTime = carousel.querySelector('[data-med-time]');
   const medBadge = carousel.querySelector('[data-med-progress-badge]');
   const medStateLabel = carousel.querySelector('[data-med-state-label]');
@@ -314,19 +315,29 @@ function initPhoneStories() {
 
   if (medTakeBtn) {
     medTakeBtn.addEventListener('click', () => {
-      medTaken = !medTaken;
-      medTakeBtn.setAttribute('aria-pressed', String(medTaken));
-      if (medTakeLabel) medTakeLabel.textContent = medTaken ? 'Confirmado' : 'Tomei';
-      if (medBadge) medBadge.textContent = medTaken ? '2 de 3 doses' : '1 de 3 doses';
-      if (medStateLabel) medStateLabel.textContent = medTaken ? 'Dose confirmada' : 'Próxima dose';
-      if (medPercent) medPercent.textContent = medTaken ? '67%' : '33%';
-      if (medBar) medBar.style.width = medTaken ? '67%' : '33%';
+      if (medTaken) return;
+      medTaken = true;
+      medTakeBtn.disabled = true;
+      medTakeBtn.setAttribute('aria-disabled', 'true');
+      medTakeBtn.setAttribute('aria-pressed', 'true');
+      medTakeBtn.classList.add('is-completed');
+      if (medTakeLabel) medTakeLabel.textContent = 'Concluído';
+      if (medSnoozeBtn) {
+        medSnoozeBtn.disabled = true;
+        medSnoozeBtn.hidden = true;
+      }
+      if (medBtnRow) medBtnRow.classList.add('is-completed');
+      if (medBadge) medBadge.textContent = '2 de 3 doses';
+      if (medStateLabel) medStateLabel.textContent = 'Concluído hoje';
+      if (medPercent) medPercent.textContent = '67%';
+      if (medBar) medBar.style.width = '67%';
       revealDock();
     });
   }
 
   if (medSnoozeBtn) {
     medSnoozeBtn.addEventListener('click', () => {
+      if (medTaken) return;
       medSnoozed = !medSnoozed;
       if (medTime) medTime.textContent = medSnoozed ? '14:10' : '14:00';
       medSnoozeBtn.textContent = medSnoozed ? 'Adiado +10 min' : 'Adiar 10 min';
@@ -674,7 +685,7 @@ if (downloadButton) {
 }
 
 async function loadLatestRelease() {
-  if (!downloadButton || !downloadStatus || !releaseVersion || !releaseDate) return;
+  if (!downloadButton || !downloadStatus) return;
 
   apkDownloadUrl = null;
   downloadButton.disabled = true;
@@ -695,16 +706,16 @@ async function loadLatestRelease() {
     if (!Array.isArray(releases)) throw new Error('Resposta inválida');
 
     if (releases.length === 0) {
-      releaseVersion.textContent = 'Em breve';
-      releaseDate.textContent = 'Aguardando versão';
+      if (releaseVersion) releaseVersion.textContent = 'Em breve';
+      if (releaseDate) releaseDate.textContent = 'Aguardando versão';
       downloadStatus.textContent = 'A primeira versão do APK ainda não foi publicada.';
       return;
     }
 
     const release = releases[0];
     const version = release.tag_name || release.name || 'Nova versão';
-    releaseVersion.textContent = version;
-    releaseDate.textContent = formatReleaseDate(release);
+    if (releaseVersion) releaseVersion.textContent = version;
+    if (releaseDate) releaseDate.textContent = formatReleaseDate(release);
     if (releaseNotes && release.html_url) releaseNotes.href = release.html_url;
 
     const apk = Array.isArray(release.assets)
@@ -712,7 +723,7 @@ async function loadLatestRelease() {
       : null;
 
     if (!apk) {
-      if (downloadLabel) downloadLabel.textContent = 'APK indisponível';
+      if (downloadLabel) downloadLabel.textContent = 'APK em breve';
       downloadStatus.textContent = `${version} está publicada, mas ainda não possui um APK para download.`;
       return;
     }
@@ -723,9 +734,9 @@ async function loadLatestRelease() {
     const size = formatFileSize(apk.size);
     downloadStatus.textContent = `${version} disponível para download${size ? ` · ${size}` : ''}.`;
   } catch {
-    releaseVersion.textContent = 'Consulte o GitHub';
-    releaseDate.textContent = 'Verificação indisponível';
-    if (downloadLabel) downloadLabel.textContent = 'APK indisponível';
+    if (releaseVersion) releaseVersion.textContent = 'Consulte o GitHub';
+    if (releaseDate) releaseDate.textContent = 'Verificação indisponível';
+    if (downloadLabel) downloadLabel.textContent = 'APK em breve';
     downloadStatus.textContent = 'Não foi possível verificar a versão agora. Consulte as atualizações no GitHub.';
   }
 }

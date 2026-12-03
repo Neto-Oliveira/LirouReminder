@@ -74,13 +74,18 @@ public final class MainActivity extends Activity {
     private TextView heroEmptyTitle;
     private TextView heroEmptySubtitle;
     private View heroEmptyCta;
+    private TextView heroStatusLabel;
     private TextView heroMedName;
     private TextView heroMedMeta;
     private TextView heroTime;
     private TextView heroDayBadge;
+    private TextView heroAvailabilityHint;
     private View heroBtnTaken;
+    private ImageView heroBtnTakenIcon;
+    private TextView heroBtnTakenLabel;
     private View heroBtnSnooze;
     private TextView heroBtnSnoozeLabel;
+    private boolean heroActionInFlight;
 
     private TextView todayProgressText;
     private ProgressBar todayProgressBar;
@@ -314,11 +319,15 @@ public final class MainActivity extends Activity {
         heroEmptyTitle = findViewById(R.id.hero_empty_title);
         heroEmptySubtitle = findViewById(R.id.hero_empty_subtitle);
         heroEmptyCta = findViewById(R.id.hero_empty_cta);
+        heroStatusLabel = findViewById(R.id.hero_status_label);
         heroMedName = findViewById(R.id.hero_med_name);
         heroMedMeta = findViewById(R.id.hero_med_meta);
         heroTime = findViewById(R.id.hero_time);
         heroDayBadge = findViewById(R.id.hero_day_badge);
+        heroAvailabilityHint = findViewById(R.id.hero_availability_hint);
         heroBtnTaken = findViewById(R.id.hero_btn_taken);
+        heroBtnTakenIcon = findViewById(R.id.hero_btn_taken_icon);
+        heroBtnTakenLabel = findViewById(R.id.hero_btn_taken_label);
         heroBtnSnooze = findViewById(R.id.hero_btn_snooze);
         heroBtnSnoozeLabel = findViewById(R.id.hero_btn_snooze_label);
 
@@ -335,22 +344,30 @@ public final class MainActivity extends Activity {
         fabAdd.setOnClickListener(v -> showMedicationForm(null));
         heroEmptyCta.setOnClickListener(v -> showMedicationForm(null));
         heroBtnTaken.setOnClickListener(v -> {
-            if (currentHeroDose != null) {
-                markDoseTaken(
-                        currentHeroDose.medication,
-                        currentHeroDose.occurrenceScheduledFor,
-                        currentHeroDose.displayScheduledFor
-                );
+            if (heroActionInFlight
+                    || currentHeroDose == null
+                    || !currentHeroDose.actionableToday) {
+                return;
             }
+            lockHeroActionsWhileInFlight();
+            markDoseTaken(
+                    currentHeroDose.medication,
+                    currentHeroDose.occurrenceScheduledFor,
+                    currentHeroDose.displayScheduledFor
+            );
         });
         heroBtnSnooze.setOnClickListener(v -> {
-            if (currentHeroDose != null) {
-                snoozeDose(
-                        currentHeroDose.medication,
-                        currentHeroDose.occurrenceScheduledFor,
-                        currentHeroDose.displayScheduledFor
-                );
+            if (heroActionInFlight
+                    || currentHeroDose == null
+                    || !currentHeroDose.actionableToday) {
+                return;
             }
+            lockHeroActionsWhileInFlight();
+            snoozeDose(
+                    currentHeroDose.medication,
+                    currentHeroDose.occurrenceScheduledFor,
+                    currentHeroDose.displayScheduledFor
+            );
         });
     }
 
@@ -391,13 +408,6 @@ public final class MainActivity extends Activity {
     private ScreenData loadScreenDataLocked() {
         long now = System.currentTimeMillis();
         TimeZone timeZone = TimeZone.getDefault();
-        List<Medication> medications = repository.findAll();
-        Map<Long, PendingSnooze> snoozesByMed = repository.findEarliestPendingSnoozesByMedication();
-        Map<Long, Set<Long>> takenByMed = repository.findTakenOccurrenceTimesFrom(now);
-        HomeScheduleHelper.HeroDose heroDose = HomeScheduleHelper.findNextHeroDose(
-                medications, snoozesByMed, takenByMed, now, timeZone
-        );
-
         Calendar startOfDay = Calendar.getInstance(timeZone);
         startOfDay.setTimeInMillis(now);
         startOfDay.set(Calendar.HOUR_OF_DAY, 0);
@@ -409,8 +419,17 @@ public final class MainActivity extends Activity {
         endOfDay.add(Calendar.DAY_OF_MONTH, 1);
         long dayEnd = endOfDay.getTimeInMillis();
 
+        List<Medication> medications = repository.findAll();
+        Map<Long, PendingSnooze> snoozesByMed = repository.findEarliestPendingSnoozesByMedication();
+        Map<Long, Set<Long>> takenByMed = repository.findTakenOccurrenceTimesFrom(dayStart);
+        Map<Long, Long> duePendingByMed = repository.findEarliestPendingDueOccurrences(dayStart, now);
+        HomeScheduleHelper.HeroDose heroDose = HomeScheduleHelper.findNextHeroDose(
+                medications, snoozesByMed, takenByMed, duePendingByMed, now, timeZone
+        );
+
         List<TodayItem> todayItems = new ArrayList<>();
         int activeCount = 0;
+        boolean hasTakenToday = false;
         for (Medication medication : medications) {
             if (!medication.isActive()) {
                 continue;
@@ -419,6 +438,9 @@ public final class MainActivity extends Activity {
             Set<Long> takenTimes = repository.findTakenOccurrenceTimes(
                     medication.getId(), dayStart, dayEnd
             );
+            if (!takenTimes.isEmpty()) {
+                hasTakenToday = true;
+            }
             PendingSnooze snooze = snoozesByMed.get(medication.getId());
             List<Long> times;
             try {
@@ -439,11 +461,21 @@ public final class MainActivity extends Activity {
         }
         Collections.sort(todayItems, Comparator.comparingLong(item -> item.scheduledAt));
         return new ScreenData(
-                medications, snoozesByMed, takenByMed, heroDose, todayItems, activeCount, now
+                medications, snoozesByMed, takenByMed, heroDose, todayItems,
+                activeCount, hasTakenToday, now
         );
     }
 
+    private void lockHeroActionsWhileInFlight() {
+        heroActionInFlight = true;
+        heroBtnTaken.setEnabled(false);
+        heroBtnTaken.setClickable(false);
+        heroBtnSnooze.setEnabled(false);
+        heroBtnSnooze.setClickable(false);
+    }
+
     private void renderScreen(ScreenData data) {
+        heroActionInFlight = false;
         renderHero(data);
         renderTodaySection(data);
         renderMedicationsSection(data);
@@ -472,6 +504,74 @@ public final class MainActivity extends Activity {
                 heroDayBadge.setVisibility(View.VISIBLE);
             } else {
                 heroDayBadge.setVisibility(View.GONE);
+            }
+
+            LinearLayout.LayoutParams takenParams =
+                    (LinearLayout.LayoutParams) heroBtnTaken.getLayoutParams();
+            if (data.heroDose.actionableToday) {
+                heroStatusLabel.setText(R.string.hero_next_label);
+                heroAvailabilityHint.setVisibility(View.GONE);
+
+                heroBtnTaken.setBackgroundResource(R.drawable.bg_hero_btn_orange);
+                heroBtnTaken.setEnabled(true);
+                heroBtnTaken.setClickable(true);
+                heroBtnTaken.setFocusable(true);
+                heroBtnTaken.setAlpha(1f);
+                heroBtnTakenIcon.setImageResource(R.drawable.ic_check);
+                heroBtnTakenIcon.setColorFilter(getColor(R.color.hero_on_orange));
+                heroBtnTakenLabel.setText(R.string.hero_action_taken);
+                heroBtnTakenLabel.setTextColor(getColor(R.color.hero_on_orange));
+                takenParams.setMarginEnd(dp(6));
+                heroBtnTaken.setLayoutParams(takenParams);
+
+                heroBtnSnooze.setVisibility(View.VISIBLE);
+                heroBtnSnooze.setEnabled(true);
+                heroBtnSnooze.setClickable(true);
+                heroBtnSnooze.setFocusable(true);
+            } else {
+                heroStatusLabel.setText(data.hasTakenToday
+                        ? R.string.hero_completed_today_label
+                        : R.string.hero_next_label);
+                String nextTimeText = DoseFormatter.formatTime(data.heroDose.displayScheduledFor);
+                if (data.heroDose.tomorrow) {
+                    heroAvailabilityHint.setText(getString(
+                            R.string.hero_next_available_tomorrow, nextTimeText
+                    ));
+                } else {
+                    heroAvailabilityHint.setText(getString(
+                            R.string.hero_next_available_date,
+                            DoseFormatter.formatShortWeekdayDate(data.heroDose.displayScheduledFor),
+                            nextTimeText
+                    ));
+                }
+                heroAvailabilityHint.setVisibility(View.VISIBLE);
+
+                heroBtnTaken.setBackgroundResource(R.drawable.bg_hero_btn_completed);
+                heroBtnTaken.setEnabled(false);
+                heroBtnTaken.setClickable(false);
+                heroBtnTaken.setFocusable(false);
+                heroBtnTaken.setAlpha(0.95f);
+                if (data.hasTakenToday) {
+                    heroBtnTakenIcon.setImageResource(R.drawable.ic_check);
+                    heroBtnTakenLabel.setText(R.string.hero_action_completed);
+                } else {
+                    heroBtnTakenIcon.setImageResource(R.drawable.ic_clock);
+                    heroBtnTakenLabel.setText(data.heroDose.tomorrow
+                            ? getString(R.string.hero_action_available_tomorrow)
+                            : getString(
+                                    R.string.hero_action_available_date,
+                                    DoseFormatter.formatShortDate(data.heroDose.displayScheduledFor)
+                            ));
+                }
+                heroBtnTakenIcon.setColorFilter(Color.WHITE);
+                heroBtnTakenLabel.setTextColor(Color.WHITE);
+                takenParams.setMarginEnd(0);
+                heroBtnTaken.setLayoutParams(takenParams);
+
+                heroBtnSnooze.setVisibility(View.GONE);
+                heroBtnSnooze.setEnabled(false);
+                heroBtnSnooze.setClickable(false);
+                heroBtnSnooze.setFocusable(false);
             }
             return;
         }
@@ -910,6 +1010,9 @@ public final class MainActivity extends Activity {
                         Toast.makeText(this, R.string.dose_taken_feedback, Toast.LENGTH_SHORT).show();
                     }
                     renderScreen(data);
+                    if (historyController != null) {
+                        historyController.refresh();
+                    }
                 }
             });
         });
@@ -941,12 +1044,18 @@ public final class MainActivity extends Activity {
                         ).show();
                     }
                     renderScreen(data);
+                    if (historyController != null) {
+                        historyController.refresh();
+                    }
                 }
             });
         });
     }
 
     private void showTodayQuickActionDialog(TodayItem item) {
+        if (item.taken) {
+            return;
+        }
         LinearLayout container = createDialogShell(
                 getString(
                         R.string.today_quick_action_title,
@@ -970,11 +1079,6 @@ public final class MainActivity extends Activity {
                 getString(R.string.hero_action_taken), R.drawable.bg_hero_btn_orange,
                 getColor(R.color.hero_on_orange)
         );
-        takenBtn.setOnClickListener(v -> {
-            dialog.dismiss();
-            markDoseTaken(item.medication, item.scheduledAt, reminderAt);
-        });
-
         TextView snoozeBtn = createPillDialogButton(
                 getString(
                         R.string.medication_action_snooze_minutes,
@@ -983,7 +1087,17 @@ public final class MainActivity extends Activity {
                 R.drawable.bg_pill_subtle,
                 getColor(R.color.color_pill_text)
         );
+        takenBtn.setOnClickListener(v -> {
+            takenBtn.setEnabled(false);
+            snoozeBtn.setEnabled(false);
+            lockHeroActionsWhileInFlight();
+            dialog.dismiss();
+            markDoseTaken(item.medication, item.scheduledAt, reminderAt);
+        });
         snoozeBtn.setOnClickListener(v -> {
+            takenBtn.setEnabled(false);
+            snoozeBtn.setEnabled(false);
+            lockHeroActionsWhileInFlight();
             dialog.dismiss();
             snoozeDose(item.medication, item.scheduledAt, reminderAt);
         });
@@ -1492,6 +1606,7 @@ public final class MainActivity extends Activity {
         final HomeScheduleHelper.HeroDose heroDose;
         final List<TodayItem> todayItems;
         final int activeCount;
+        final boolean hasTakenToday;
         final long now;
 
         ScreenData(
@@ -1501,6 +1616,7 @@ public final class MainActivity extends Activity {
                 HomeScheduleHelper.HeroDose heroDose,
                 List<TodayItem> todayItems,
                 int activeCount,
+                boolean hasTakenToday,
                 long now
         ) {
             this.medications = medications;
@@ -1509,6 +1625,7 @@ public final class MainActivity extends Activity {
             this.heroDose = heroDose;
             this.todayItems = todayItems;
             this.activeCount = activeCount;
+            this.hasTakenToday = hasTakenToday;
             this.now = now;
         }
     }

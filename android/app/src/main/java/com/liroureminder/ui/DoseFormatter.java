@@ -86,6 +86,20 @@ public final class DoseFormatter {
         return new SimpleDateFormat("dd/MM", PT_BR).format(new Date(timestamp));
     }
 
+    public static String formatShortWeekdayDate(long timestamp) {
+        return formatShortWeekdayDate(timestamp, TimeZone.getDefault());
+    }
+
+    public static String formatShortWeekdayDate(long timestamp, TimeZone timeZone) {
+        Calendar cal = Calendar.getInstance(timeZone);
+        cal.setTimeInMillis(timestamp);
+        int dow = cal.get(Calendar.DAY_OF_WEEK);
+        String weekday = PT_WEEKDAYS[dow - Calendar.SUNDAY];
+        SimpleDateFormat dateFormat = new SimpleDateFormat("dd/MM", PT_BR);
+        dateFormat.setTimeZone(timeZone);
+        return weekday + ", " + dateFormat.format(new Date(timestamp));
+    }
+
     public static String formatDate(long timestamp) {
         return new SimpleDateFormat("dd/MM/yyyy", PT_BR).format(new Date(timestamp));
     }

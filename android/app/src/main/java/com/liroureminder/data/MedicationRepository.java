@@ -172,7 +172,7 @@ public final class MedicationRepository implements AutoCloseable {
         try (Cursor cursor = database.getReadableDatabase().query(
                 "dose_occurrences",
                 new String[]{"medication_id", "occurrence_scheduled_for"},
-                "state = 'TAKEN' AND occurrence_scheduled_for > ?",
+                "state = 'TAKEN' AND occurrence_scheduled_for >= ?",
                 new String[]{String.valueOf(fromMillis)},
                 null, null, null
         )) {
@@ -184,6 +184,29 @@ public final class MedicationRepository implements AutoCloseable {
                     result.put(medId, set);
                 }
                 set.add(cursor.getLong(1));
+            }
+        }
+        return result;
+    }
+
+    public Map<Long, Long> findEarliestPendingDueOccurrences(long fromMillis, long upToMillis) {
+        Map<Long, Long> result = new HashMap<>();
+        if (upToMillis < fromMillis) {
+            return result;
+        }
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT o.medication_id, MIN(o.occurrence_scheduled_for) "
+                        + "FROM dose_occurrences o "
+                        + "INNER JOIN medications m ON m.id = o.medication_id "
+                        + "WHERE m.active = 1 AND o.state = 'PENDING' "
+                        + "AND o.schedule_revision = m.schedule_revision "
+                        + "AND o.occurrence_scheduled_for >= ? "
+                        + "AND o.occurrence_scheduled_for <= ? "
+                        + "GROUP BY o.medication_id",
+                new String[]{String.valueOf(fromMillis), String.valueOf(upToMillis)}
+        )) {
+            while (cursor.moveToNext()) {
+                result.put(cursor.getLong(0), cursor.getLong(1));
             }
         }
         return result;

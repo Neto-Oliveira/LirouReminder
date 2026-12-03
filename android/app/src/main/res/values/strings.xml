@@ -7,7 +7,13 @@
     <string name="fab_new_medication">Novo</string>
 
     <string name="hero_next_label">Próximo medicamento</string>
+    <string name="hero_completed_today_label">Dose de hoje concluída</string>
     <string name="hero_action_taken">Tomei</string>
+    <string name="hero_action_completed">Concluído</string>
+    <string name="hero_action_available_tomorrow">Disponível amanhã</string>
+    <string name="hero_action_available_date">Disponível em %1$s</string>
+    <string name="hero_next_available_tomorrow">Próxima dose amanhã às %1$s</string>
+    <string name="hero_next_available_date">Próxima dose em %1$s às %2$s</string>
     <string name="hero_action_snooze">Adiar</string>
     <string name="hero_empty_title">Comece sua rotina</string>
     <string name="hero_empty_subtitle">Cadastre seu primeiro medicamento para receber lembretes na hora certa.</string>

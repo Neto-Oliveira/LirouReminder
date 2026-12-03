@@ -1,7 +1,5 @@
-LirouReminder 0.5.0
+LirouReminder 0.5.1
 
-- Navegação horizontal estilo Stories com indicador flutuante discreto;
-- Rotina com ações no app, acompanhamento de 30 min (antes e depois de começar) e Modo leve;
-- Avaliações com micro-etapas, assunto opcional e horário de lembrete configurável;
-- Histórico unificado de medicação e rotina em grade semanal, com filtro e dias em que você apareceu;
-- Tempo de adiamento configurável (5, 10, 15 ou 30 min) e contraste ajustado nos temas claro e escuro.
+- Correção do botão Tomei: ao registrar a dose do dia, o botão muda para Concluído e fica travado até a próxima dose ou dia programado, evitando registros duplicados;
+- Novo zoom na grade do Histórico (pinça e botões -, 100%, +) com exibição dos dias do mês ao ampliar e alto contraste nos temas claro e escuro;
+- Melhorias de estabilidade e polimento visual.

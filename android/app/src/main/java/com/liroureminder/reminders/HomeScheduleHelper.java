@@ -10,6 +10,7 @@ import com.liroureminder.model.OccurrenceState;
 import com.liroureminder.model.PendingSnooze;
 
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +18,21 @@ import java.util.TimeZone;
 
 public final class HomeScheduleHelper {
     private HomeScheduleHelper() {
+    }
+
+    public static boolean isActionableToday(long occurrenceScheduledFor, long now, TimeZone timeZone) {
+        return occurrenceScheduledFor < endOfDayMillis(now, timeZone);
+    }
+
+    public static long endOfDayMillis(long now, TimeZone timeZone) {
+        Calendar endOfDay = Calendar.getInstance(timeZone);
+        endOfDay.setTimeInMillis(now);
+        endOfDay.set(Calendar.HOUR_OF_DAY, 0);
+        endOfDay.set(Calendar.MINUTE, 0);
+        endOfDay.set(Calendar.SECOND, 0);
+        endOfDay.set(Calendar.MILLISECOND, 0);
+        endOfDay.add(Calendar.DAY_OF_MONTH, 1);
+        return endOfDay.getTimeInMillis();
     }
 
     public static Long nextPendingOccurrence(
@@ -41,6 +57,19 @@ public final class HomeScheduleHelper {
             long now,
             TimeZone timeZone
     ) {
+        return findNextHeroDose(
+                medications, snoozesByMed, takenByMed, Collections.emptyMap(), now, timeZone
+        );
+    }
+
+    public static HeroDose findNextHeroDose(
+            List<Medication> medications,
+            Map<Long, PendingSnooze> snoozesByMed,
+            Map<Long, Set<Long>> takenByMed,
+            Map<Long, Long> duePendingByMed,
+            long now,
+            TimeZone timeZone
+    ) {
         HeroDose best = null;
         for (Medication medication : medications) {
             if (!medication.isActive()) {
@@ -50,22 +79,41 @@ public final class HomeScheduleHelper {
             PendingSnooze snooze = snoozesByMed == null
                     ? null
                     : snoozesByMed.get(medication.getId());
+            Set<Long> takenTimes = takenByMed == null
+                    ? null
+                    : takenByMed.get(medication.getId());
+            Long duePending = duePendingByMed == null
+                    ? null
+                    : duePendingByMed.get(medication.getId());
             if (snooze != null
-                    && snooze.getScheduleRevision() == medication.getScheduleRevision()) {
+                    && snooze.getScheduleRevision() == medication.getScheduleRevision()
+                    && (takenTimes == null
+                    || !takenTimes.contains(snooze.getOccurrenceScheduledFor()))) {
                 long displayAt = snooze.getReminderScheduledFor();
+                long occAt = snooze.getOccurrenceScheduledFor();
                 candidate = new HeroDose(
                         medication,
-                        snooze.getOccurrenceScheduledFor(),
+                        occAt,
                         displayAt,
                         true,
                         isSameDay(displayAt, now, timeZone),
-                        isTomorrow(displayAt, now, timeZone)
+                        isTomorrow(displayAt, now, timeZone),
+                        isActionableToday(occAt, now, timeZone)
+                );
+            } else if (duePending != null
+                    && isActionableToday(duePending, now, timeZone)
+                    && (takenTimes == null || !takenTimes.contains(duePending))) {
+                candidate = new HeroDose(
+                        medication,
+                        duePending,
+                        duePending,
+                        false,
+                        isSameDay(duePending, now, timeZone),
+                        false,
+                        true
                 );
             } else {
                 try {
-                    Set<Long> takenTimes = takenByMed == null
-                            ? null
-                            : takenByMed.get(medication.getId());
                     Long next = nextPendingOccurrence(medication, now, timeZone, takenTimes);
                     if (next != null) {
                         candidate = new HeroDose(
@@ -74,19 +122,29 @@ public final class HomeScheduleHelper {
                                 next,
                                 false,
                                 isSameDay(next, now, timeZone),
-                                isTomorrow(next, now, timeZone)
+                                isTomorrow(next, now, timeZone),
+                                isActionableToday(next, now, timeZone)
                         );
                     }
                 } catch (RuntimeException ignored) {
                     // Ignora agendamentos com overflow ao montar o destaque.
                 }
             }
-            if (candidate != null
-                    && (best == null || candidate.displayScheduledFor < best.displayScheduledFor)) {
+            if (candidate != null && isBetterCandidate(candidate, best)) {
                 best = candidate;
             }
         }
         return best;
+    }
+
+    private static boolean isBetterCandidate(HeroDose candidate, HeroDose currentBest) {
+        if (currentBest == null) {
+            return true;
+        }
+        if (candidate.actionableToday != currentBest.actionableToday) {
+            return candidate.actionableToday;
+        }
+        return candidate.displayScheduledFor < currentBest.displayScheduledFor;
     }
 
     public static boolean markTakenFromApp(
@@ -97,6 +155,10 @@ public final class HomeScheduleHelper {
             long occurrenceScheduledFor,
             long reminderScheduledFor
     ) {
+        long now = System.currentTimeMillis();
+        if (!isActionableToday(occurrenceScheduledFor, now, TimeZone.getDefault())) {
+            return false;
+        }
         Medication current = repository.findById(medication.getId());
         if (current == null || !current.isActive()) {
             return false;
@@ -110,7 +172,7 @@ public final class HomeScheduleHelper {
                 occurrenceScheduledFor,
                 reminderScheduledFor,
                 current.getScheduleRevision(),
-                System.currentTimeMillis()
+                now
         );
         if (!changed) {
             return false;
@@ -137,6 +199,10 @@ public final class HomeScheduleHelper {
             long occurrenceScheduledFor,
             long reminderScheduledFor
     ) {
+        long nowWall = System.currentTimeMillis();
+        if (!isActionableToday(occurrenceScheduledFor, nowWall, TimeZone.getDefault())) {
+            return null;
+        }
         Medication current = repository.findById(medication.getId());
         if (current == null || !current.isActive()) {
             return null;
@@ -145,7 +211,6 @@ public final class HomeScheduleHelper {
         if (occurrence == null || occurrence.getState() != OccurrenceState.PENDING) {
             return null;
         }
-        long nowWall = System.currentTimeMillis();
         long nowElapsed = SystemClock.elapsedRealtime();
         PendingSnooze pending = repository.snoozeOccurrence(
                 current.getId(),
@@ -193,6 +258,7 @@ public final class HomeScheduleHelper {
         public final boolean snoozed;
         public final boolean today;
         public final boolean tomorrow;
+        public final boolean actionableToday;
 
         HeroDose(
                 Medication medication,
@@ -200,7 +266,8 @@ public final class HomeScheduleHelper {
                 long displayScheduledFor,
                 boolean snoozed,
                 boolean today,
-                boolean tomorrow
+                boolean tomorrow,
+                boolean actionableToday
         ) {
             this.medication = medication;
             this.occurrenceScheduledFor = occurrenceScheduledFor;
@@ -208,6 +275,7 @@ public final class HomeScheduleHelper {
             this.snoozed = snoozed;
             this.today = today;
             this.tomorrow = tomorrow;
+            this.actionableToday = actionableToday;
         }
     }
 }

@@ -1,6 +1,8 @@
 package com.liroureminder.ui;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -35,6 +37,9 @@ import java.util.TimeZone;
 
 public final class HistoryController {
     private static final int WEEKS = 26;
+    private static final String PREFERENCES_NAME = "lirou_module_settings";
+    private static final String KEY_HEATMAP_ZOOM = "history_heatmap_zoom";
+    private static final float ZOOM_EPSILON = 0.002f;
     private static final Locale PT_BR = new Locale("pt", "BR");
     private static final String[] MONTH_ABBR = {
             "jan", "fev", "mar", "abr", "mai", "jun",
@@ -51,13 +56,21 @@ public final class HistoryController {
     private final MedicationRepository medicationRepository;
     private final ModulesRepository modulesRepository;
     private final ModuleSettings moduleSettings;
+    private final SharedPreferences preferences;
 
     private final LinearLayout filterRow;
     private final LinearLayout legendContainer;
+    private final View zoomRow;
+    private final TextView zoomOutButton;
+    private final TextView zoomResetButton;
+    private final TextView zoomInButton;
     private final LinearLayout list;
     private final TextView empty;
+    private final List<HeatmapCardBinding> activeHeatmaps = new ArrayList<>();
 
     private Filter selectedFilter = Filter.ALL;
+    private float currentZoom;
+    private boolean isSyncingZoom;
 
     public HistoryController(
             Activity activity,
@@ -70,11 +83,23 @@ public final class HistoryController {
         this.modulesRepository = modulesRepository;
         this.moduleSettings = moduleSettings;
 
+        Context appContext = activity.getApplicationContext();
+        Context prefContext = appContext != null ? appContext : activity;
+        this.preferences = prefContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
+        this.currentZoom = HeatmapView.clampZoom(
+                preferences.getFloat(KEY_HEATMAP_ZOOM, HeatmapView.DEFAULT_ZOOM)
+        );
+
         filterRow = activity.findViewById(R.id.history_filter_row);
         legendContainer = activity.findViewById(R.id.history_legend_container);
+        zoomRow = activity.findViewById(R.id.history_zoom_row);
+        zoomOutButton = activity.findViewById(R.id.history_zoom_out);
+        zoomResetButton = activity.findViewById(R.id.history_zoom_reset);
+        zoomInButton = activity.findViewById(R.id.history_zoom_in);
         list = activity.findViewById(R.id.history_list);
         empty = activity.findViewById(R.id.history_empty);
 
+        setupZoomControls();
         buildLegend();
         ModuleUi.applyPageBottomInsets(
                 activity.findViewById(R.id.history_root),
@@ -345,8 +370,13 @@ public final class HistoryController {
             List<RoutineCardModel> routineCards
     ) {
         list.removeAllViews();
+        activeHeatmaps.clear();
         boolean isEmpty = medCard == null && routineCards.isEmpty();
         empty.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+        if (zoomRow != null) {
+            zoomRow.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        }
+        updateZoomControls();
         if (isEmpty) {
             return;
         }
@@ -357,6 +387,114 @@ public final class HistoryController {
         for (RoutineCardModel model : routineCards) {
             list.addView(createRoutineHeatmapCard(window, model), cardLayoutParams());
         }
+    }
+
+    private void setupZoomControls() {
+        if (zoomOutButton != null) {
+            zoomOutButton.setOnClickListener(
+                    v -> applyZoomFromButton(HeatmapView.stepZoom(currentZoom, -1))
+            );
+        }
+        if (zoomResetButton != null) {
+            zoomResetButton.setOnClickListener(
+                    v -> applyZoomFromButton(HeatmapView.DEFAULT_ZOOM)
+            );
+        }
+        if (zoomInButton != null) {
+            zoomInButton.setOnClickListener(
+                    v -> applyZoomFromButton(HeatmapView.stepZoom(currentZoom, 1))
+            );
+        }
+        updateZoomControls();
+    }
+
+    private void updateZoomControls() {
+        int percent = HeatmapView.zoomPercent(currentZoom);
+        if (zoomResetButton != null) {
+            zoomResetButton.setText(activity.getString(R.string.history_zoom_percent, percent));
+            zoomResetButton.setContentDescription(
+                    activity.getString(R.string.history_zoom_reset_desc, percent)
+            );
+        }
+        boolean canZoomOut = currentZoom > HeatmapView.MIN_ZOOM + 0.005f;
+        boolean canZoomIn = currentZoom < HeatmapView.MAX_ZOOM - 0.005f;
+        if (zoomOutButton != null) {
+            zoomOutButton.setEnabled(canZoomOut);
+            zoomOutButton.setAlpha(canZoomOut ? 1f : 0.4f);
+        }
+        if (zoomInButton != null) {
+            zoomInButton.setEnabled(canZoomIn);
+            zoomInButton.setAlpha(canZoomIn ? 1f : 0.4f);
+        }
+    }
+
+    private void applyZoomFromButton(float targetZoom) {
+        float clamped = HeatmapView.clampZoom(targetZoom);
+        float oldZoom = currentZoom;
+        if (Math.abs(clamped - oldZoom) < ZOOM_EPSILON) {
+            return;
+        }
+        currentZoom = clamped;
+        persistZoom(currentZoom);
+        updateZoomControls();
+        syncAllHeatmaps(null, oldZoom, currentZoom, 0f, false);
+        if (zoomResetButton != null) {
+            zoomResetButton.announceForAccessibility(activity.getString(
+                    R.string.history_zoom_announced, HeatmapView.zoomPercent(currentZoom)
+            ));
+        }
+    }
+
+    private void syncAllHeatmaps(
+            HeatmapView source, float oldZoom, float newZoom, float focusX, boolean fromPinch
+    ) {
+        if (isSyncingZoom) {
+            return;
+        }
+        isSyncingZoom = true;
+        try {
+            for (HeatmapCardBinding binding : activeHeatmaps) {
+                int viewportWidth = binding.scrollView.getWidth();
+                int currentWidth = binding.heatmap.getWidth();
+                int scrollX = binding.scrollView.getScrollX();
+                boolean atRightEdge = currentWidth <= viewportWidth
+                        || (scrollX + viewportWidth >= currentWidth - 8);
+
+                if (binding.heatmap != source) {
+                    binding.heatmap.setZoomFactor(newZoom);
+                }
+
+                int newWidth = binding.heatmap.getDesiredGridWidth();
+                if (viewportWidth > 0 && newWidth != currentWidth) {
+                    if (binding.heatmap == source && fromPinch) {
+                        int baseScrollX = binding.pendingScrollX >= 0
+                                ? binding.pendingScrollX
+                                : scrollX;
+                        binding.pendingScrollX = HeatmapView.computeZoomedScrollX(
+                                baseScrollX, focusX, oldZoom, newZoom, newWidth, viewportWidth
+                        );
+                    } else if (atRightEdge) {
+                        binding.pendingScrollX = Math.max(0, newWidth - viewportWidth);
+                    } else {
+                        float centerFocalX = scrollX + viewportWidth / 2f;
+                        binding.pendingScrollX = HeatmapView.computeZoomedScrollX(
+                                scrollX, centerFocalX, oldZoom, newZoom, newWidth, viewportWidth
+                        );
+                    }
+                } else {
+                    binding.pendingScrollX = -1;
+                }
+
+                binding.axisView.requestLayout();
+                binding.axisView.invalidate();
+            }
+        } finally {
+            isSyncingZoom = false;
+        }
+    }
+
+    private void persistZoom(float zoom) {
+        preferences.edit().putFloat(KEY_HEATMAP_ZOOM, HeatmapView.clampZoom(zoom)).apply();
     }
 
     private LinearLayout createMedicationHeatmapCard(
@@ -466,7 +604,10 @@ public final class HistoryController {
         heatmap.setSelectedBorderColor(activity.getColor(R.color.color_text_primary));
         heatmap.setLabelTextColor(activity.getColor(R.color.color_text_secondary));
         heatmap.setAccessibilityTitle(a11yTitle);
-        heatmap.setData(statuses, WEEKS, window.endDayOfWeekIso, window.monthLabels);
+        heatmap.setData(
+                statuses, WEEKS, window.endDayOfWeekIso, window.monthLabels, window.dayOfMonthNumbers
+        );
+        heatmap.setZoomFactor(currentZoom);
         heatmap.setOnDayClickListener((dayIndex, status) -> {
             String message = detailFormatter.format(dayIndex, status);
             detailPill.setText(message);
@@ -490,7 +631,44 @@ public final class HistoryController {
         scroll.addView(heatmap, new HorizontalScrollView.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ));
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_RIGHT));
+
+        HeatmapCardBinding binding = new HeatmapCardBinding(heatmap, axisView, scroll);
+        activeHeatmaps.add(binding);
+
+        heatmap.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            if (binding.pendingScrollX >= 0) {
+                int targetX = binding.pendingScrollX;
+                binding.pendingScrollX = -1;
+                int maxScroll = Math.max(0, (r - l) - scroll.getWidth());
+                scroll.scrollTo(Math.max(0, Math.min(maxScroll, targetX)), 0);
+            }
+        });
+        heatmap.setOnZoomChangeListener(new HeatmapView.OnZoomChangeListener() {
+            @Override
+            public void onZoomChanged(
+                    HeatmapView view, float oldZoom, float newZoom, float focusX, boolean fromPinch
+            ) {
+                if (isSyncingZoom || !fromPinch) {
+                    return;
+                }
+                currentZoom = newZoom;
+                updateZoomControls();
+                syncAllHeatmaps(view, oldZoom, newZoom, focusX, true);
+            }
+
+            @Override
+            public void onZoomGestureEnd(HeatmapView view, float finalZoom) {
+                currentZoom = HeatmapView.clampZoom(finalZoom);
+                persistZoom(currentZoom);
+                updateZoomControls();
+            }
+        });
+
+        scroll.post(() -> {
+            if (binding.pendingScrollX < 0) {
+                scroll.fullScroll(View.FOCUS_RIGHT);
+            }
+        });
 
         gridRow.addView(scroll, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
@@ -566,6 +744,7 @@ public final class HistoryController {
         List<String> displayDates = new ArrayList<>(totalDays);
         List<Long> dayStarts = new ArrayList<>(totalDays);
         List<Integer> isoWeekdays = new ArrayList<>(totalDays);
+        List<Integer> dayOfMonthNumbers = new ArrayList<>(totalDays);
         List<String> monthLabels = new ArrayList<>(WEEKS);
         for (int w = 0; w < WEEKS; w++) {
             monthLabels.add("");
@@ -582,6 +761,7 @@ public final class HistoryController {
             displayDates.add(shortDisplay.format(new Date(dayMillis)));
             dayStarts.add(dayMillis);
             isoWeekdays.add(isoWeekday(cursor));
+            dayOfMonthNumbers.add(cursor.get(Calendar.DAY_OF_MONTH));
 
             int weekCol = i / 7;
             int month = cursor.get(Calendar.MONTH);
@@ -597,7 +777,7 @@ public final class HistoryController {
 
         return new CalendarWindow(
                 startMillis, endExclusiveMillis, todayStartMillis, endDayOfWeekIso,
-                dates, displayDates, dayStarts, isoWeekdays, monthLabels
+                dates, displayDates, dayStarts, isoWeekdays, dayOfMonthNumbers, monthLabels
         );
     }
 
@@ -620,6 +800,19 @@ public final class HistoryController {
                 ? 7 : calendar.get(Calendar.DAY_OF_WEEK) - 1;
     }
 
+    private static final class HeatmapCardBinding {
+        final HeatmapView heatmap;
+        final View axisView;
+        final HorizontalScrollView scrollView;
+        int pendingScrollX = -1;
+
+        HeatmapCardBinding(HeatmapView heatmap, View axisView, HorizontalScrollView scrollView) {
+            this.heatmap = heatmap;
+            this.axisView = axisView;
+            this.scrollView = scrollView;
+        }
+    }
+
     private static final class CalendarWindow {
         final long startMillis;
         final long endExclusiveMillis;
@@ -629,6 +822,7 @@ public final class HistoryController {
         final List<String> displayDates;
         final List<Long> dayStarts;
         final List<Integer> isoWeekdays;
+        final List<Integer> dayOfMonthNumbers;
         final List<String> monthLabels;
 
         CalendarWindow(
@@ -640,6 +834,7 @@ public final class HistoryController {
                 List<String> displayDates,
                 List<Long> dayStarts,
                 List<Integer> isoWeekdays,
+                List<Integer> dayOfMonthNumbers,
                 List<String> monthLabels
         ) {
             this.startMillis = startMillis;
@@ -650,6 +845,7 @@ public final class HistoryController {
             this.displayDates = displayDates;
             this.dayStarts = dayStarts;
             this.isoWeekdays = isoWeekdays;
+            this.dayOfMonthNumbers = dayOfMonthNumbers;
             this.monthLabels = monthLabels;
         }
     }
