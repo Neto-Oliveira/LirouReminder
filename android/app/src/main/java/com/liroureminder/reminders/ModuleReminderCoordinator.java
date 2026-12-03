@@ -6,19 +6,27 @@ import android.os.SystemClock;
 
 import com.liroureminder.data.ModulesRepository;
 import com.liroureminder.model.Evaluation;
+import com.liroureminder.model.EvaluationMilestone;
 import com.liroureminder.model.EvaluationReminder;
 import com.liroureminder.model.RoutineActivity;
 import com.liroureminder.model.RoutineDayStatus;
 import com.liroureminder.model.RoutineLogEntry;
 import com.liroureminder.receivers.ModuleReminderReceiver;
 
-import java.util.List;
 import java.util.TimeZone;
 
 public final class ModuleReminderCoordinator {
     public static final long ROUTINE_SNOOZE_DELAY = 10L * 60L * 1000L;
+    public static final long EVALUATION_SNOOZE_DELAY = 2L * 60L * 60L * 1000L;
 
     private ModuleReminderCoordinator() {
+    }
+
+    public static long routineSnoozeDelayMillis(Context context) {
+        if (context == null) {
+            return ROUTINE_SNOOZE_DELAY;
+        }
+        return new ModuleSettings(context).getSnoozeDelayMillis();
     }
 
     public static void reconcile(Context context, ReconcileReason reason) {
@@ -38,7 +46,9 @@ public final class ModuleReminderCoordinator {
             notifier.createChannels();
 
             if (settings.isRoutineEnabled()) {
-                reconcileRoutine(repository, scheduler, now);
+                reconcileRoutine(
+                        repository, scheduler, now, settings.isRoutineFollowupAfterStartEnabled()
+                );
                 reconcileRoutineSnoozes(
                         repository, scheduler, now, elapsed, bootCount, sameBoot, newBoot
                 );
@@ -54,16 +64,207 @@ public final class ModuleReminderCoordinator {
         }
     }
 
+    // Helpers in-app para Rotina: atualizam banco + alarmes/notificações + reconciliação.
+
+    public static RoutineLogEntry markRoutineStarted(
+            Context context,
+            ModulesRepository repository,
+            long activityId,
+            String occurrenceDate
+    ) {
+        Context app = context.getApplicationContext();
+        RoutineActivity activity = repository.findRoutineActivityById(activityId);
+        if (activity == null || activity.isArchived() || !activity.isActive()) {
+            return null;
+        }
+        RoutineLogEntry entry = repository.startRoutine(
+                activityId, occurrenceDate, RoutineLogEntry.ReminderType.IN_APP,
+                activity.getRevision(), System.currentTimeMillis()
+        );
+        if (entry != null) {
+            ModuleSettings settings = new ModuleSettings(app);
+            ModuleAlarmScheduler scheduler = new ModuleAlarmScheduler(app);
+            ModuleNotifier notifier = new ModuleNotifier(app);
+            cancelRoutineOccurrenceAlarms(
+                    app, scheduler, notifier, activity, occurrenceDate,
+                    settings.isRoutineFollowupAfterStartEnabled()
+            );
+            reconcile(app, ReconcileReason.RESUME);
+        }
+        return entry;
+    }
+
+    public static RoutineLogEntry markRoutineCompleted(
+            Context context,
+            ModulesRepository repository,
+            long activityId,
+            String occurrenceDate
+    ) {
+        Context app = context.getApplicationContext();
+        RoutineActivity activity = repository.findRoutineActivityById(activityId);
+        if (activity == null || activity.isArchived() || !activity.isActive()) {
+            return null;
+        }
+        RoutineLogEntry entry = repository.completeRoutine(
+                activityId, occurrenceDate, RoutineLogEntry.ReminderType.IN_APP,
+                activity.getRevision(), System.currentTimeMillis()
+        );
+        if (entry != null) {
+            cancelRoutineOccurrenceAlarms(
+                    app, new ModuleAlarmScheduler(app), new ModuleNotifier(app),
+                    activity, occurrenceDate, false
+            );
+            reconcile(app, ReconcileReason.RESUME);
+        }
+        return entry;
+    }
+
+    public static RoutineLogEntry markRoutineRescueCompleted(
+            Context context,
+            ModulesRepository repository,
+            long activityId,
+            String occurrenceDate
+    ) {
+        Context app = context.getApplicationContext();
+        RoutineActivity activity = repository.findRoutineActivityById(activityId);
+        if (activity == null || activity.isArchived() || !activity.isActive()) {
+            return null;
+        }
+        RoutineLogEntry entry = repository.completeRoutineRescue(
+                activityId, occurrenceDate, RoutineLogEntry.ReminderType.IN_APP,
+                activity.getRevision(), System.currentTimeMillis()
+        );
+        if (entry != null) {
+            cancelRoutineOccurrenceAlarms(
+                    app, new ModuleAlarmScheduler(app), new ModuleNotifier(app),
+                    activity, occurrenceDate, false
+            );
+            reconcile(app, ReconcileReason.RESUME);
+        }
+        return entry;
+    }
+
+    public static RoutineLogEntry markRoutineSkipped(
+            Context context,
+            ModulesRepository repository,
+            long activityId,
+            String occurrenceDate
+    ) {
+        Context app = context.getApplicationContext();
+        RoutineActivity activity = repository.findRoutineActivityById(activityId);
+        if (activity == null || activity.isArchived() || !activity.isActive()) {
+            return null;
+        }
+        RoutineLogEntry entry = repository.skipRoutine(
+                activityId, occurrenceDate, RoutineLogEntry.ReminderType.IN_APP,
+                activity.getRevision(), System.currentTimeMillis()
+        );
+        if (entry != null) {
+            cancelRoutineOccurrenceAlarms(
+                    app, new ModuleAlarmScheduler(app), new ModuleNotifier(app),
+                    activity, occurrenceDate, false
+            );
+            reconcile(app, ReconcileReason.RESUME);
+        }
+        return entry;
+    }
+
+    public static RoutineLogEntry markRoutinePausedToday(
+            Context context,
+            ModulesRepository repository,
+            long activityId,
+            String occurrenceDate
+    ) {
+        Context app = context.getApplicationContext();
+        RoutineActivity activity = repository.findRoutineActivityById(activityId);
+        if (activity == null || activity.isArchived() || !activity.isActive()) {
+            return null;
+        }
+        RoutineLogEntry entry = repository.pauseRoutineForDay(
+                activityId, occurrenceDate, RoutineLogEntry.ReminderType.IN_APP,
+                activity.getRevision(), System.currentTimeMillis()
+        );
+        if (entry != null) {
+            cancelRoutineOccurrenceAlarms(
+                    app, new ModuleAlarmScheduler(app), new ModuleNotifier(app),
+                    activity, occurrenceDate, false
+            );
+            reconcile(app, ReconcileReason.RESUME);
+        }
+        return entry;
+    }
+
+    public static RoutineDayStatus.PendingSnooze snoozeRoutine(
+            Context context,
+            ModulesRepository repository,
+            long activityId,
+            String occurrenceDate
+    ) {
+        Context app = context.getApplicationContext();
+        RoutineActivity activity = repository.findRoutineActivityById(activityId);
+        if (activity == null || activity.isArchived() || !activity.isActive()) {
+            return null;
+        }
+        long nowWall = System.currentTimeMillis();
+        long nowElapsed = SystemClock.elapsedRealtime();
+        long delayMillis = routineSnoozeDelayMillis(app);
+        RoutineDayStatus.PendingSnooze pending = repository.snoozeRoutine(
+                activityId, occurrenceDate, RoutineLogEntry.ReminderType.IN_APP,
+                activity.getRevision(), nowWall, nowElapsed, delayMillis,
+                nowWall - nowElapsed, BootInfo.currentBootCount(app)
+        );
+        if (pending != null) {
+            ModuleAlarmScheduler scheduler = new ModuleAlarmScheduler(app);
+            ModuleNotifier notifier = new ModuleNotifier(app);
+            scheduleRoutineAlarm(
+                    scheduler, ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM,
+                    activity, occurrenceDate, pending.getTriggerElapsedRealtime()
+            );
+            notifier.cancelRoutine(activityId, occurrenceDate);
+        }
+        return pending;
+    }
+
+    public static void cancelRoutineOccurrenceAlarms(
+            Context context,
+            ModuleAlarmScheduler scheduler,
+            ModuleNotifier notifier,
+            RoutineActivity activity,
+            String occurrenceDate,
+            boolean keepFollowup
+    ) {
+        String[] actions = keepFollowup
+                ? new String[]{
+                        ModuleReminderReceiver.ACTION_ROUTINE_START,
+                        ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM
+                }
+                : new String[]{
+                        ModuleReminderReceiver.ACTION_ROUTINE_START,
+                        ModuleReminderReceiver.ACTION_ROUTINE_FOLLOWUP,
+                        ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM
+                };
+        for (String action : actions) {
+            Intent intent = ModuleReminderReceiver.routineIntent(
+                    context, action, activity.getId(), occurrenceDate,
+                    activity.getTitle(), activity.getFirstStep(), activity.getRescueStep(),
+                    activity.getRevision()
+            );
+            scheduler.cancel(action + ":" + activity.getId() + ":" + occurrenceDate, intent);
+        }
+        notifier.cancelRoutine(activity.getId(), occurrenceDate);
+    }
+
     private static void reconcileRoutine(
             ModulesRepository repository,
             ModuleAlarmScheduler scheduler,
-            long now
+            long now,
+            boolean followupAfterStartEnabled
     ) {
         TimeZone zone = TimeZone.getDefault();
         for (RoutineActivity activity : repository.findActiveRoutineActivities()) {
             long start = RoutineScheduleCalculator.nextOccurrence(activity, now, zone);
             String startDate = RoutineScheduleCalculator.occurrenceDate(start, zone);
-            if (canNotifyRoutine(repository, activity, startDate)) {
+            if (canNotifyRoutineStart(repository, activity, startDate)) {
                 scheduleRoutineAlarm(
                         scheduler, ModuleReminderReceiver.ACTION_ROUTINE_START,
                         activity, startDate, start
@@ -76,7 +277,9 @@ public final class ModuleReminderCoordinator {
             );
             long followupStart = followup - activity.getFollowupMinutes() * 60_000L;
             String followupDate = RoutineScheduleCalculator.occurrenceDate(followupStart, zone);
-            if (canNotifyRoutine(repository, activity, followupDate)) {
+            if (canNotifyRoutineFollowup(
+                    repository, activity, followupDate, followupAfterStartEnabled
+            )) {
                 scheduleRoutineAlarm(
                         scheduler, ModuleReminderReceiver.ACTION_ROUTINE_FOLLOWUP,
                         activity, followupDate, followup
@@ -85,13 +288,23 @@ public final class ModuleReminderCoordinator {
         }
     }
 
-    private static boolean canNotifyRoutine(
+    private static boolean canNotifyRoutineStart(
             ModulesRepository repository,
             RoutineActivity activity,
             String occurrenceDate
     ) {
         RoutineDayStatus status = repository.findRoutineDayStatus(activity.getId(), occurrenceDate);
-        return status != null && !status.isStarted() && !status.isCompleted();
+        return status != null && status.canNotifyStart();
+    }
+
+    private static boolean canNotifyRoutineFollowup(
+            ModulesRepository repository,
+            RoutineActivity activity,
+            String occurrenceDate,
+            boolean followupAfterStartEnabled
+    ) {
+        RoutineDayStatus status = repository.findRoutineDayStatus(activity.getId(), occurrenceDate);
+        return status != null && status.canNotifyFollowup(followupAfterStartEnabled);
     }
 
     private static void scheduleRoutineAlarm(
@@ -103,7 +316,8 @@ public final class ModuleReminderCoordinator {
     ) {
         Intent intent = ModuleReminderReceiver.routineIntent(
                 scheduler.getContext(), action, activity.getId(), occurrenceDate,
-                activity.getTitle(), activity.getFirstStep(), activity.getRevision()
+                activity.getTitle(), activity.getFirstStep(), activity.getRescueStep(),
+                activity.getRevision()
         );
         String key = action + ":" + activity.getId() + ":" + occurrenceDate;
         if (ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM.equals(action)) {
@@ -139,7 +353,7 @@ public final class ModuleReminderCoordinator {
                 repository.updatePendingRoutineSnoozeTiming(pending);
             }
             RoutineActivity activity = repository.findRoutineActivityById(pending.getActivityId());
-            if (activity != null) {
+            if (activity != null && !activity.isArchived() && activity.isActive()) {
                 scheduleRoutineAlarm(
                         scheduler, ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM,
                         activity, pending.getOccurrenceDate(), pending.getTriggerElapsedRealtime()
@@ -154,10 +368,21 @@ public final class ModuleReminderCoordinator {
             long now
     ) {
         for (Evaluation evaluation : repository.findActiveEvaluations()) {
+            if (evaluation.isCompleted()) {
+                for (EvaluationReminder reminder : repository.findEvaluationReminders(evaluation.getId())) {
+                    scheduler.cancel(
+                            reminder.getReminderKey(),
+                            evaluationIntent(scheduler, repository, evaluation, reminder)
+                    );
+                }
+                continue;
+            }
             repository.ensureEvaluationReminders(evaluation);
             for (EvaluationReminder reminder : repository.findEvaluationReminders(evaluation.getId())) {
-                Intent intent = evaluationIntent(scheduler, evaluation, reminder);
-                if (reminder.isFired() || reminder.getScheduledFor() <= now) {
+                Intent intent = evaluationIntent(scheduler, repository, evaluation, reminder);
+                if (reminder.isFired()
+                        || reminder.getRevision() != evaluation.getRevision()
+                        || reminder.getScheduledFor() <= now) {
                     scheduler.cancel(reminder.getReminderKey(), intent);
                     continue;
                 }
@@ -168,13 +393,16 @@ public final class ModuleReminderCoordinator {
 
     private static Intent evaluationIntent(
             ModuleAlarmScheduler scheduler,
+            ModulesRepository repository,
             Evaluation evaluation,
             EvaluationReminder reminder
     ) {
+        EvaluationMilestone nextStep = repository.findNextPendingMilestone(evaluation.getId());
+        String nextStepTitle = nextStep == null ? null : nextStep.getTitle();
         return ModuleReminderReceiver.evaluationIntent(
                 scheduler.getContext(), evaluation.getId(), reminder.getReminderKey(),
                 evaluation.getRevision(), evaluation.getTitle(),
-                EvaluationMessageFactory.create(evaluation, reminder.getDaysBefore()),
+                EvaluationMessageFactory.create(evaluation, reminder.getDaysBefore(), nextStepTitle),
                 evaluation.getType().name(), reminder.getDaysBefore()
         );
     }
@@ -188,46 +416,27 @@ public final class ModuleReminderCoordinator {
     ) {
         TimeZone zone = TimeZone.getDefault();
         long now = System.currentTimeMillis();
-        cancelRoutineOccurrence(context, scheduler, notifier, activity,
-                RoutineScheduleCalculator.occurrenceDate(now, zone));
+        cancelRoutineOccurrenceAlarms(context, scheduler, notifier, activity,
+                RoutineScheduleCalculator.occurrenceDate(now, zone), false);
         long next = RoutineScheduleCalculator.nextOccurrence(activity, now, zone);
-        cancelRoutineOccurrence(context, scheduler, notifier, activity,
-                RoutineScheduleCalculator.occurrenceDate(next, zone));
+        cancelRoutineOccurrenceAlarms(context, scheduler, notifier, activity,
+                RoutineScheduleCalculator.occurrenceDate(next, zone), false);
         long followup = RoutineScheduleCalculator.nextFollowUpOccurrence(
                 activity.getWeekday(), activity.getStartMinutes(),
                 activity.getFollowupMinutes(), now, zone
         );
-        cancelRoutineOccurrence(context, scheduler, notifier, activity,
+        cancelRoutineOccurrenceAlarms(context, scheduler, notifier, activity,
                 RoutineScheduleCalculator.occurrenceDate(
                         followup - activity.getFollowupMinutes() * 60_000L, zone
-                ));
+                ), false);
         for (RoutineDayStatus.PendingSnooze pending : repository.findPendingRoutineSnoozes()) {
             if (pending.getActivityId() == activity.getId()) {
+                cancelRoutineOccurrenceAlarms(
+                        context, scheduler, notifier, activity, pending.getOccurrenceDate(), false
+                );
                 repository.deletePendingRoutineSnooze(activity.getId(), pending.getOccurrenceDate());
             }
         }
-    }
-
-    private static void cancelRoutineOccurrence(
-            Context context,
-            ModuleAlarmScheduler scheduler,
-            ModuleNotifier notifier,
-            RoutineActivity activity,
-            String occurrenceDate
-    ) {
-        String[] actions = {
-                ModuleReminderReceiver.ACTION_ROUTINE_START,
-                ModuleReminderReceiver.ACTION_ROUTINE_FOLLOWUP,
-                ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM
-        };
-        for (String action : actions) {
-            Intent intent = ModuleReminderReceiver.routineIntent(
-                    context, action, activity.getId(), occurrenceDate,
-                    activity.getTitle(), activity.getFirstStep(), activity.getRevision()
-            );
-            scheduler.cancel(action + ":" + activity.getId() + ":" + occurrenceDate, intent);
-        }
-        notifier.cancelRoutine(activity.getId(), occurrenceDate);
     }
 
     public static void cancelEvaluation(
@@ -238,7 +447,14 @@ public final class ModuleReminderCoordinator {
             Evaluation evaluation
     ) {
         for (EvaluationReminder reminder : repository.findEvaluationReminders(evaluation.getId())) {
-            scheduler.cancel(reminder.getReminderKey(), evaluationIntent(scheduler, evaluation, reminder));
+            Intent intent = evaluationIntent(scheduler, repository, evaluation, reminder);
+            scheduler.cancel(reminder.getReminderKey(), intent);
+            Intent snoozeIntent = ModuleReminderReceiver.evaluationActionIntent(
+                    context, ModuleReminderReceiver.ACTION_EVALUATION_SNOOZE_ALARM,
+                    evaluation.getId(), reminder.getReminderKey(), evaluation.getRevision(),
+                    evaluation.getTitle(), "", evaluation.getType().name(), reminder.getDaysBefore()
+            );
+            scheduler.cancel("eval_snooze:" + reminder.getReminderKey(), snoozeIntent);
             notifier.cancelEvaluation(reminder.getReminderKey());
         }
     }

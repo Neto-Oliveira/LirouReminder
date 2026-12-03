@@ -4,7 +4,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#27187e">
-    <meta name="description" content="Política de privacidade do aplicativo e do site LirouReminder.">
+    <meta name="description" content="Política de privacidade do aplicativo Android e do site LirouReminder v0.5.0: armazenamento local em SQLite, sem conta e sem rastreadores.">
+    <meta property="og:title" content="Política de privacidade | LirouReminder">
+    <meta property="og:description" content="Como o LirouReminder guarda dados de medicação, rotina, avaliações e histórico exclusivamente no aparelho.">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:url" content="https://neto-oliveira.github.io/LirouReminder/privacy.html">
     <link rel="canonical" href="https://neto-oliveira.github.io/LirouReminder/privacy.html">
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
     <script>
@@ -19,25 +24,39 @@
           ? savedTheme
           : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
         document.documentElement.dataset.theme = theme;
-        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#100b2d' : '#27187e';
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.content = theme === 'dark' ? '#13102b' : '#27187e';
       })();
     </script>
     <link rel="stylesheet" href="styles.css">
     <script src="script.js" defer></script>
-    <title>Privacidade — LirouReminder</title>
+    <title>Privacidade | LirouReminder</title>
   </head>
   <body>
     <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
+
     <header class="site-header" data-header>
       <div class="container header-inner">
         <a class="brand" href="index.html#inicio" aria-label="LirouReminder, página inicial">
-          <img src="assets/brand-mark.svg" width="44" height="44" alt="">
+          <img src="assets/brand-mark.svg" width="42" height="42" alt="">
           <span class="brand-name">Lirou<span>Reminder</span></span>
         </a>
+
+        <nav class="navigation" id="primary-navigation" aria-label="Navegação principal" data-navigation>
+          <a href="index.html#modulos">Módulos</a>
+          <a href="index.html#checkin">Check-in</a>
+          <a href="index.html#personalize">Personalize</a>
+          <a class="button button--small" href="index.html#download">Baixar APK</a>
+        </nav>
+
         <div class="header-actions">
           <button class="theme-toggle" type="button" aria-label="Ativar modo noturno" aria-pressed="false" title="Ativar modo noturno" data-theme-toggle>
-            <img src="assets/icons/moon.svg" width="22" height="22" alt="" data-theme-moon>
-            <img src="assets/icons/sun.svg" width="22" height="22" alt="" data-theme-sun hidden>
+            <img src="assets/icons/moon.svg" width="20" height="20" alt="" data-theme-moon>
+            <img src="assets/icons/sun.svg" width="20" height="20" alt="" data-theme-sun hidden>
+          </button>
+          <button class="nav-toggle" type="button" aria-label="Abrir menu" aria-controls="primary-navigation" aria-expanded="false" data-menu-button>
+            <img src="assets/icons/menu.svg" width="22" height="22" alt="" data-menu-icon>
+            <img src="assets/icons/close.svg" width="22" height="22" alt="" data-close-icon hidden>
           </button>
         </div>
       </div>
@@ -45,58 +64,98 @@
 
     <main class="legal-main" id="conteudo">
       <div class="container legal-container">
-        <a class="text-link legal-back" href="index.html#inicio">Voltar ao início</a>
-        <article class="legal-card">
-          <p class="eyebrow"><span aria-hidden="true"></span> Privacidade</p>
-          <h1>Política de privacidade</h1>
-          <p class="legal-updated">Última atualização: 27 de novembro de 2026</p>
-          <p>Esta política explica como o LirouReminder trata as informações utilizadas pelo aplicativo Android e por este site. O projeto foi concebido para funcionar sem conta de usuário e sem enviar os dados da rotina de medicamentos para um servidor.</p>
+        <a class="text-link legal-back" href="index.html#inicio">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"/>
+            <path d="m11 18-6-6 6-6"/>
+          </svg>
+          <span>Voltar à página inicial</span>
+        </a>
 
-          <h2>1. Dados utilizados pelo aplicativo</h2>
-          <p>Para organizar os lembretes, o aplicativo armazena localmente as informações inseridas pelo usuário:</p>
+        <article class="legal-card">
+          <p class="eyebrow"><span aria-hidden="true"></span> Privacidade · v0.5.0</p>
+          <h1>Política de privacidade</h1>
+          <p class="legal-updated">Última atualização: 3 de dezembro de 2026</p>
+
+          <p>Esta política explica como o LirouReminder trata as informações utilizadas pelo aplicativo Android e por este site. O aplicativo foi construído para operar localmente no seu aparelho, com banco de dados SQLite privado e sem exigir cadastro de conta.</p>
+
+          <div class="legal-summary">
+            <div>
+              <strong>Banco SQLite local</strong>
+              <span>Medicação, rotina, avaliações e histórico permanecem apenas no armazenamento privado do Android.</span>
+            </div>
+            <div>
+              <strong>Zero servidores externos</strong>
+              <span>O aplicativo não possui login, sincronização em nuvem, anúncios nem bibliotecas de telemetria.</span>
+            </div>
+          </div>
+
+          <h2>1. Dados armazenados localmente pelo aplicativo</h2>
+          <p>Para agendar lembretes e montar seu histórico diário na versão 0.5.0, o aplicativo grava em um banco SQLite local somente os itens cadastrados por você:</p>
           <ul>
-            <li>Nome da medicação, quantidade por dose e unidade;</li>
-            <li>Frequência configurada (intervalo em horas, horários fixos ou dias específicos), data e horário da primeira dose e duração opcional;</li>
-            <li>Estado ativo ou pausado da rotina;</li>
-            <li>Histórico das ações de confirmação e adiamento.</li>
+            <li><strong>Medicação:</strong> nome do medicamento, quantidade por dose, unidade, frequência configurada (intervalo em horas, horários fixos, dias específicos, quinzenal ou mensal), data inicial, duração opcional e registros de confirmação ou adiamento.</li>
+            <li><strong>Rotina por dia da semana:</strong> títulos das atividades de segunda a domingo, horários, primeiro passo opcional, versão de modo leve, check-in de 30 minutos e registros de status (comecei, modo leve, concluí ou não deu hoje).</li>
+            <li><strong>Avaliações:</strong> nome de provas, seminários ou trabalhos, data alvo, micro-etapas marcáveis e avisos antecipados (7, 5, 3 e 1 dia antes).</li>
+            <li><strong>Histórico e preferências:</strong> grade semanal de presença, quais módulos estão ativos ou pausados e tema escolhido no aparelho.</li>
           </ul>
-          <p>Essas informações ficam no armazenamento privado do aplicativo no aparelho. O usuário pode remover uma medicação e seus registros pela própria interface. Ao desinstalar o aplicativo, o Android remove os dados locais associados a ele.</p>
+          <p>Você pode editar ou apagar qualquer item e seus registros diretamente na interface do aplicativo. Ao desinstalar o LirouReminder, o sistema Android remove o banco local associado a ele.</p>
 
           <h2>2. Coleta, compartilhamento e publicidade</h2>
-          <p>O aplicativo não exige login, não possui servidor de contas, não contém anúncios, ferramentas de análise ou rastreadores e não vende informações. Os dados da medicação não são transmitidos ao desenvolvedor nem a terceiros pelo aplicativo.</p>
+          <p>O aplicativo Android não cria contas de usuário, não exibe publicidade, não incorpora ferramentas de análise de uso e não compartilha informações com terceiros nem com o desenvolvedor. O aplicativo não solicita permissão de acesso à internet.</p>
 
           <h2>3. Permissões do Android</h2>
           <ul>
-            <li><strong>Notificações:</strong> permite apresentar os lembretes configurados.</li>
-            <li><strong>Alarmes exatos:</strong> quando autorizada pelo usuário, melhora a precisão dos horários. Sem ela, o aplicativo utiliza o agendamento permitido pelo sistema.</li>
-            <li><strong>Vibração:</strong> permite o sinal vibratório das notificações.</li>
-            <li><strong>Inicialização do aparelho:</strong> permite recriar os lembretes após reiniciar o dispositivo.</li>
+            <li><strong>Notificações:</strong> permite exibir os lembretes locais de medicação, rotina e avaliações com botões rápidos de resposta.</li>
+            <li><strong>Alarmes exatos:</strong> quando autorizada pelo usuário, aumenta a pontualidade dos avisos. Sem essa autorização, o aplicativo usa o agendamento padrão permitido pelo sistema.</li>
+            <li><strong>Vibração:</strong> permite o retorno tátil nas notificações configuradas.</li>
+            <li><strong>Inicialização do aparelho:</strong> permite reagendar os lembretes locais automaticamente após o dispositivo reiniciar.</li>
           </ul>
-          <p>O aplicativo não solicita permissão de internet. O som característico é um arquivo local incluído no pacote do aplicativo.</p>
+          <p>Os sons de alerta acompanham o próprio pacote do aplicativo e funcionam offline.</p>
 
-          <h2>4. Armazenamento e backup</h2>
-          <p>As informações são protegidas pelo mecanismo de isolamento de arquivos do Android. O backup automático dos dados do aplicativo está desabilitado nesta versão. Não há sincronização com nuvem nem transferência automática para outro serviço.</p>
+          <h2>4. Isolamento de dados e backup</h2>
+          <p>Os arquivos do banco SQLite ficam protegidos pelo isolamento de armazenamento do Android. O backup automático em nuvem do sistema está desabilitado nesta versão, e não há sincronização com servidores externos.</p>
 
-          <h2>5. Preferência de tema neste site</h2>
-          <p>O site guarda somente a preferência de modo claro ou escuro no armazenamento local do navegador. Essa preferência não é enviada ao desenvolvedor. Para apresentar a versão mais recente do APK, o site faz uma consulta pública à API do GitHub, sujeita à política de privacidade dessa plataforma.</p>
+          <h2>5. Dados tratados por este site</h2>
+          <p>Este site institucional armazena apenas a sua escolha de modo claro ou escuro na chave <code>liroureminder:theme</code> do <code>localStorage</code> do navegador. Essa preferência permanece no navegador e não é enviada a nenhum servidor.</p>
+          <p>Para exibir a versão pública mais recente do APK e o link oficial de download, a página inicial realiza uma consulta pública somente leitura à API do GitHub (<code>api.github.com</code>), sujeita à política de privacidade da plataforma GitHub.</p>
 
-          <h2>6. Crianças e adolescentes</h2>
-          <p>O aplicativo não coleta dados de idade e não foi desenvolvido especificamente para crianças. O uso por menores deve ser acompanhado por um responsável, principalmente na configuração de informações relacionadas à medicação.</p>
+          <h2>6. Aviso de uso pessoal e menores de idade</h2>
+          <p>O LirouReminder é uma ferramenta de organização pessoal e não substitui acompanhamento médico, diagnóstico ou orientação clínica. O uso por crianças ou adolescentes deve ser acompanhado por um responsável, especialmente ao cadastrar horários de medicação.</p>
 
           <h2>7. Alterações desta política</h2>
-          <p>Se uma futura versão modificar a forma de armazenamento ou tratamento de dados, esta política será atualizada antes da disponibilização da funcionalidade correspondente.</p>
+          <p>Se uma versão futura alterar a forma de armazenamento ou incluir recursos opcionais de exportação ou sincronização, esta política será atualizada antes da publicação dessa versão.</p>
 
           <h2>8. Contato</h2>
-          <p>Dúvidas sobre privacidade podem ser registradas no <a class="legal-link" href="https://github.com/Neto-Oliveira/LirouReminder/issues" target="_blank" rel="noopener noreferrer">repositório do LirouReminder no GitHub</a>. Não inclua nomes de medicamentos, dados de saúde ou outras informações pessoais em issues públicas.</p>
+          <p>Dúvidas ou solicitações relacionadas à privacidade podem ser abertas no <a class="legal-link" href="https://github.com/Neto-Oliveira/LirouReminder/issues" target="_blank" rel="noopener noreferrer">repositório do LirouReminder no GitHub</a>. Evite incluir nomes de medicamentos, dados de saúde ou informações pessoais sensíveis em issues públicas.</p>
         </article>
       </div>
     </main>
 
     <footer class="site-footer">
-      <div class="container">
+      <div class="container footer-inner">
+        <div class="footer-top">
+          <div>
+            <a class="footer-brand" href="index.html#inicio" aria-label="LirouReminder, página inicial">
+              <img class="theme-light-only" src="assets/logo.svg" width="196" height="45" alt="LirouReminder">
+              <img class="theme-dark-only" src="assets/logo-dark.svg" width="196" height="45" alt="LirouReminder">
+            </a>
+            <p class="footer-tagline">Medicação, rotina por dia da semana, avaliações e histórico local no Android.</p>
+          </div>
+
+          <button class="footer-theme-button" type="button" aria-label="Ativar modo noturno" aria-pressed="false" data-theme-toggle>
+            <img src="assets/icons/moon.svg" width="18" height="18" alt="" data-theme-moon>
+            <img src="assets/icons/sun.svg" width="18" height="18" alt="" data-theme-sun hidden>
+            <span data-theme-text>Modo noturno</span>
+          </button>
+        </div>
+
         <div class="footer-bottom">
-          <span>© <span data-current-year>2026</span> LirouReminder. Projeto em desenvolvimento.</span>
-          <div class="footer-links"><a href="index.html">Página inicial</a><a href="https://github.com/Neto-Oliveira/LirouReminder" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+          <span>© <span data-current-year>2026</span> LirouReminder. Projeto de código aberto em desenvolvimento.</span>
+          <div class="footer-links">
+            <a href="index.html">Página inicial</a>
+            <a href="https://github.com/Neto-Oliveira/LirouReminder" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://github.com/Neto-Oliveira/LirouReminder/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+          </div>
         </div>
       </div>
     </footer>

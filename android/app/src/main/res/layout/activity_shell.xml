@@ -1,92 +1,109 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/shell_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/color_surface"
-    android:orientation="vertical">
-
-    <ViewFlipper
-        android:id="@+id/area_flipper"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
-
-        <include layout="@layout/activity_main" />
-        <include layout="@layout/page_routine" />
-        <include layout="@layout/page_evaluations" />
-        <include layout="@layout/page_history" />
-        <include layout="@layout/page_settings" />
-    </ViewFlipper>
+    android:background="@color/color_surface">
 
     <LinearLayout
-        android:id="@+id/area_nav"
+        android:id="@+id/shell_content_column"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/color_card"
-        android:elevation="8dp"
-        android:orientation="horizontal"
-        android:paddingStart="4dp"
-        android:paddingEnd="4dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <Button
-            android:id="@+id/nav_medication"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_weight="1"
-            android:contentDescription="@string/nav_medication"
-            android:maxLines="2"
-            android:text="@string/nav_medication"
-            android:textColor="@color/color_text_primary"
-            android:textSize="10sp" />
+        <!-- Global permission warnings (visible regardless of active module) -->
+        <LinearLayout
+            android:id="@+id/global_status_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingStart="20dp"
+            android:paddingTop="10dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone" />
 
-        <Button
-            android:id="@+id/nav_routine"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_weight="1"
-            android:contentDescription="@string/nav_routine"
-            android:maxLines="2"
-            android:text="@string/nav_routine"
-            android:textColor="@color/color_text_primary"
-            android:textSize="10sp" />
+        <com.liroureminder.ui.HorizontalSwipePager
+            android:id="@+id/area_pager"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
-        <Button
-            android:id="@+id/nav_evaluations"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_weight="1"
-            android:contentDescription="@string/nav_evaluations"
-            android:maxLines="2"
-            android:text="@string/nav_evaluations"
-            android:textColor="@color/color_text_primary"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/nav_history"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_weight="1"
-            android:contentDescription="@string/nav_history"
-            android:maxLines="2"
-            android:text="@string/nav_history"
-            android:textColor="@color/color_text_primary"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/nav_settings"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="0dp"
-            android:layout_height="58dp"
-            android:layout_weight="1"
-            android:contentDescription="@string/nav_settings"
-            android:maxLines="2"
-            android:text="@string/nav_settings"
-            android:textColor="@color/color_text_primary"
-            android:textSize="10sp" />
+            <include layout="@layout/activity_main" />
+            <include layout="@layout/page_routine" />
+            <include layout="@layout/page_evaluations" />
+            <include layout="@layout/page_history" />
+            <include layout="@layout/page_settings" />
+        </com.liroureminder.ui.HorizontalSwipePager>
     </LinearLayout>
-</LinearLayout>
+
+    <!-- Auto-hiding floating Stories-like icon-only swipe indicator -->
+    <LinearLayout
+        android:id="@+id/swipe_indicator_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="@dimen/swipe_indicator_height"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="@dimen/swipe_indicator_margin_bottom"
+        android:background="@drawable/bg_swipe_indicator"
+        android:elevation="@dimen/swipe_indicator_elevation"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:translationZ="4dp">
+
+        <ImageButton
+            android:id="@+id/nav_medication"
+            android:layout_width="@dimen/swipe_indicator_item_size"
+            android:layout_height="@dimen/swipe_indicator_item_size"
+            android:background="@drawable/bg_swipe_icon_inactive"
+            android:contentDescription="@string/nav_area_medication"
+            android:padding="11dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_nav_medication" />
+
+        <ImageButton
+            android:id="@+id/nav_routine"
+            android:layout_width="@dimen/swipe_indicator_item_size"
+            android:layout_height="@dimen/swipe_indicator_item_size"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_swipe_icon_inactive"
+            android:contentDescription="@string/nav_area_routine"
+            android:padding="11dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_nav_routine" />
+
+        <ImageButton
+            android:id="@+id/nav_evaluations"
+            android:layout_width="@dimen/swipe_indicator_item_size"
+            android:layout_height="@dimen/swipe_indicator_item_size"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_swipe_icon_inactive"
+            android:contentDescription="@string/nav_area_evaluations"
+            android:padding="11dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_nav_evaluations" />
+
+        <ImageButton
+            android:id="@+id/nav_history"
+            android:layout_width="@dimen/swipe_indicator_item_size"
+            android:layout_height="@dimen/swipe_indicator_item_size"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_swipe_icon_inactive"
+            android:contentDescription="@string/nav_area_history"
+            android:padding="11dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_nav_history" />
+
+        <ImageButton
+            android:id="@+id/nav_settings"
+            android:layout_width="@dimen/swipe_indicator_item_size"
+            android:layout_height="@dimen/swipe_indicator_item_size"
+            android:layout_marginStart="2dp"
+            android:background="@drawable/bg_swipe_icon_inactive"
+            android:contentDescription="@string/nav_area_settings"
+            android:padding="11dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_nav_settings" />
+    </LinearLayout>
+</FrameLayout>

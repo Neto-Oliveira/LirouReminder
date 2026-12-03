@@ -79,6 +79,18 @@ public final class MedicationAlarmScheduler {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms();
     }
 
+    /** Retorna o intervalo de adiamento configurado em {@link ModuleSettings} (padrão 10 min). */
+    public long getSnoozeDelayMillis() {
+        return snoozeDelayMillis(context);
+    }
+
+    public static long snoozeDelayMillis(Context context) {
+        if (context == null) {
+            return SNOOZE_DELAY_MILLIS;
+        }
+        return new ModuleSettings(context).getSnoozeDelayMillis();
+    }
+
     public void cancelBase(long medicationId, long occurrenceScheduledFor) {
         cancel(
                 baseIntent(medicationId, occurrenceScheduledFor),

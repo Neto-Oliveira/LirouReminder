@@ -6,7 +6,21 @@ public final class RoutineLogEntry {
     public enum Action {
         STARTED,
         COMPLETED,
-        SNOOZED;
+        SNOOZED,
+        SKIPPED,
+        PAUSED_BY_USER,
+        RESCUE_COMPLETED;
+
+        public boolean isTerminalForDay() {
+            return this == COMPLETED
+                    || this == RESCUE_COMPLETED
+                    || this == SKIPPED
+                    || this == PAUSED_BY_USER;
+        }
+
+        public boolean countsAsShowedUp() {
+            return this == STARTED || this == COMPLETED || this == RESCUE_COMPLETED;
+        }
 
         public static Action fromStorageValue(String value) {
             return valueOf(value);
@@ -16,7 +30,8 @@ public final class RoutineLogEntry {
     public enum ReminderType {
         START,
         FOLLOWUP,
-        SNOOZE;
+        SNOOZE,
+        IN_APP;
 
         public static ReminderType fromStorageValue(String value) {
             return valueOf(value);

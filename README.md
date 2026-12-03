@@ -1,12 +1,12 @@
 # LirouReminder
 
-Aplicativo móvel para organizar medicamentos, horários e lembretes em uma rotina simples e clara.
+Aplicativo Android local para organizar medicação, rotina por dia da semana, provas e avaliações em um só lugar, no seu ritmo.
 
-> Status: em desenvolvimento. A versão 0.4.0 inclui medicação, rotina por dia da semana, avaliações e histórico.
+> Status: em desenvolvimento. A versão 0.5.0 reúne Medicação, Rotina com acompanhamento de 30 minutos e Modo leve, Avaliações com micro-etapas, Histórico unificado estilo grade semanal e navegação horizontal estilo Stories.
 
 ## Sobre o projeto
 
-O LirouReminder permite cadastrar medicamentos, definir a quantidade por dose e o intervalo entre as doses, receber notificações e acompanhar a rotina. A experiência foi pensada para reduzir atritos: sem conta, com cadastro objetivo e ações rápidas como **Tomei** e **Adiar 10 min** direto na notificação.
+O LirouReminder reúne quatro áreas independentes de organização pessoal em um aplicativo nativo em Java, sem dependências externas de runtime e sem criação de conta. Todos os dados permanecem no banco SQLite local do aparelho, e cada área pode ser ativada ou pausada nas configurações mantendo o histórico salvo.
 
 ## Site do projeto
 
@@ -24,32 +24,24 @@ python -m http.server 8000 --directory docs
 
 Depois, acesse `http://localhost:8000`.
 
-## Funcionalidades da versão 0.4.0
+## Funcionalidades da versão 0.5.0
 
-- Cadastro de medicamentos com nome, quantidade por dose e unidade (comprimido, cápsula, ml ou gotas);
-- Frequência configurável: intervalos em horas (como a cada 8 horas), horários fixos diários ou por dias (semanal, 1x semana, quinzenal e mensal);
-- Data e horário da primeira dose e duração opcional em dias;
-- Edição, pausa, retomada e exclusão de cada rotina;
-- Seção **Rotina de hoje** com as doses do dia (previstas, confirmadas ou adiadas) e diálogo de **Histórico**;
-- Notificações locais com som característico e vibração;
-- Ações **Tomei** e **Adiar 10 min** diretamente na notificação;
-- Reagendamento automático após reiniciar o aparelho ou alterar data, hora ou fuso;
-- Armazenamento local, sem conta e sem exigir conexão;
-- Navegação por gestos e botões entre Medicação, Rotina, Avaliações, Histórico e Configurações;
-- Atividades independentes por dia da semana, com primeiro passo, duração e acompanhamento configurável;
-- Notificações de início e acompanhamento de atividades, com ações Comecei, Concluí e Adiar 10 min;
-- Cadastro de provas, seminários, apresentações e trabalhos, com lembretes de 7, 5, 3 e 1 dia antes;
-- Heatmap de histórico por atividade, com dias programados, inícios e conclusões;
-- Toggles independentes para pausar cada módulo sem apagar dados ou histórico.
+- **Navegação horizontal estilo Stories**: arraste 1:1 entre Medicação, Rotina, Avaliações, Histórico e Configurações com indicador flutuante de ícones que aparece ao navegar e se recolhe automaticamente;
+- **Medicação completa**: cadastro com nome, dose e unidade (comprimido, cápsula, ml ou gotas), intervalos em horas, horários fixos, dias da semana, quinzenal, mensal e duração opcional, com cartão de próxima dose, lista de hoje e ações **Tomei** e **Adiar** na notificação;
+- **Rotina independente por dia da semana**: atividades separadas de segunda a domingo (com opção de copiar para outros dias), primeiro passo opcional, **Modo leve** (versão mínima para dias difíceis) e ações de um toque no aplicativo e na notificação (**Comecei**, **Modo leve**, **Concluí**, **Adiar** e **Não deu hoje**);
+- **Acompanhamento de 30 minutos (dual-path)**: se você ainda não começou, pergunta se já iniciou reforçando o primeiro passo; se já começou, pergunta se você continua na atividade, quer concluir ou pausar (configurável em Ajustes);
+- **Avaliações com micro-etapas**: provas, seminários, apresentações e trabalhos com disciplina/contexto opcional, checklist de etapas de preparação, horário configurável de lembrete e avisos 7, 5, 3 e 1 dia antes com botões **Fiz um passo** e **Lembrar depois**;
+- **Histórico unificado sem culpa**: grade semanal rolável para medicação e atividades agrupadas da rotina, filtro por área, legenda com alto contraste nos temas claro e escuro, toque no dia para ver o resumo e contagem de **dias em que você apareceu**;
+- **Ajustes e resiliência local**: toggles por módulo, tempo padrão de adiamento configurável (5, 10, 15 ou 30 min), arquivamento que preserva o histórico ao excluir itens, som próprio, temas claro/escuro acompanhando o sistema e reagendamento após reiniciar o aparelho ou mudar o fuso horário.
 
 ## Aplicativo Android
 
-O diretório `android/` contém o aplicativo nativo em Java, sem exigir conta ou login. A primeira versão utiliza armazenamento local para manter os medicamentos e os horários após fechar o aplicativo, notificações locais com som e vibração e temas claro/escuro acompanhando o sistema.
+O diretório `android/` contém o aplicativo nativo em Java (Android SDK puro, zero dependências externas de runtime). Os dados são armazenados localmente em SQLite e SharedPreferences, sem conta ou login.
 
 Configuração de build:
 
 - `minSdk 26` e `targetSdk 36`;
-- `versionCode 4` e `versionName 0.4.0`;
+- `versionCode 5` e `versionName 0.5.0`;
 - APK para download direto e AAB para a Play Store;
 - Assinatura de release configurada por `android/keystore.properties`, arquivo ignorado pelo Git;
 - Ferramentas locais em `.tooling/`, também ignoradas pelo Git.
@@ -72,13 +64,13 @@ Os artefatos de release e seus hashes SHA-256 são copiados para `dist/`. A chav
 
 | Cor | Hexadecimal | Uso principal |
 | --- | --- | --- |
-| Indigo Ink | `#27187e` | Tipografia, navegação e áreas de destaque |
-| Cornflower Blue | `#758bfd` | Ações, detalhes e estados ativos |
-| Periwinkle | `#aeb8fe` | Fundos suaves e elementos decorativos |
-| Platinum | `#f1f2f6` | Fundo principal |
-| Princeton Orange | `#ff8600` | Chamadas para ação e pontos de atenção |
+| Indigo Ink | `#27187e` | Tipografia, navegação, chips ativos (claro) e conclusão no heatmap (claro) |
+| Cornflower Blue | `#758bfd` | Ações, detalhes e atividades iniciadas no heatmap |
+| Periwinkle | `#aeb8fe` | Chips ativos (escuro), modo leve no heatmap (escuro) e fundos suaves |
+| Platinum | `#f1f2f6` | Fundo principal (claro) e texto primário (escuro) |
+| Princeton Orange | `#ff8600` | Chamadas para ação, modo leve no heatmap (claro) e conclusão no heatmap (escuro) |
 
-Os SVGs da marca, das ilustrações e dos ícones estão em `docs/assets/`. Não são utilizadas imagens ou fontes externas no site.
+Os SVGs da marca, das ilustrações e dos ícones do site estão em `docs/assets/`. Nenhuma fonte ou imagem externa é carregada.
 
 O site possui modo claro e escuro, respeita inicialmente a preferência do sistema e salva a escolha feita pelo usuário no navegador.
 
@@ -93,7 +85,7 @@ A área de download do site consulta a versão pública mais recente do GitHub R
 
 Enquanto não houver uma release com APK, o botão permanecerá desabilitado com a indicação **APK em breve**. Nenhum arquivo de instalação fictício é disponibilizado.
 
-Para publicar uma atualização, crie uma release no repositório, use uma tag de versão como `v0.1.0`, descreva as novidades e anexe o APK. Não é necessário alterar o HTML a cada atualização. Pacotes `.apk` e `.aab` não devem ser commitados; o canal de distribuição é o GitHub Releases.
+Para publicar uma atualização, crie uma release no repositório, use uma tag de versão como `v0.5.0`, descreva as novidades e anexe o APK. Não é necessário alterar o HTML a cada atualização. Pacotes `.apk` e `.aab` não devem ser commitados; o canal de distribuição é o GitHub Releases.
 
 ## Estrutura
 

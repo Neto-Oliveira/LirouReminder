@@ -37,6 +37,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/med_header_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/greeting_title"
@@ -52,25 +53,16 @@
 
                 <ImageButton
                     android:id="@+id/btn_history"
-                    android:layout_width="46dp"
-                    android:layout_height="46dp"
+                    android:layout_width="@dimen/touch_target_min"
+                    android:layout_height="@dimen/touch_target_min"
                     android:background="@drawable/bg_circle_button"
                     android:contentDescription="@string/history_button_description"
                     android:elevation="2dp"
-                    android:padding="11dp"
+                    android:padding="12dp"
                     android:scaleType="centerInside"
                     android:src="@drawable/ic_history"
                     android:tint="@color/color_text_primary" />
             </LinearLayout>
-
-            <!-- Compact permission warnings -->
-            <LinearLayout
-                android:id="@+id/status_container"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="vertical"
-                android:visibility="gone" />
 
             <!-- Hero Card: Next medication -->
             <LinearLayout
@@ -223,10 +215,12 @@
                                 android:layout_width="18dp"
                                 android:layout_height="18dp"
                                 android:contentDescription="@null"
-                                android:src="@drawable/ic_plus"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_snooze"
                                 android:tint="#FFFFFFFF" />
 
                             <TextView
+                                android:id="@+id/hero_btn_snooze_label"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="6dp"

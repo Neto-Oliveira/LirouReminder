@@ -11,15 +11,18 @@ import com.liroureminder.model.DoseUnit;
 import com.liroureminder.model.LogSummary;
 import com.liroureminder.model.LogType;
 import com.liroureminder.model.Medication;
+import com.liroureminder.model.MedicationDaySummary;
 import com.liroureminder.model.OccurrenceState;
 import com.liroureminder.model.PendingSnooze;
 import com.liroureminder.model.ScheduleType;
 import com.liroureminder.reminders.NextDoseCalculator;
 import com.liroureminder.reminders.ReminderKeys;
+import com.liroureminder.reminders.RoutineScheduleCalculator;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -533,6 +536,54 @@ public final class MedicationRepository implements AutoCloseable {
             }
         }
         return entries;
+    }
+
+    /**
+     * Resumo diário de adesão (doses tomadas e adiadas) no intervalo {@code [fromMillis, toMillis)}
+     * agrupado por data local {@code YYYY-MM-DD}, para o Histórico unificado sem culpa.
+     */
+    public Map<String, MedicationDaySummary> findAdherenceByDateRange(
+            long fromMillis,
+            long toMillis
+    ) {
+        return findAdherenceByDateRange(fromMillis, toMillis, TimeZone.getDefault());
+    }
+
+    public Map<String, MedicationDaySummary> findAdherenceByDateRange(
+            long fromMillis,
+            long toMillis,
+            TimeZone timeZone
+    ) {
+        TimeZone zone = timeZone == null ? TimeZone.getDefault() : timeZone;
+        Map<String, int[]> countsByDate = new LinkedHashMap<>();
+        try (Cursor cursor = database.getReadableDatabase().query(
+                "dose_logs",
+                new String[]{"occurrence_scheduled_for", "action"},
+                "occurrence_scheduled_for >= ? AND occurrence_scheduled_for < ?",
+                new String[]{String.valueOf(fromMillis), String.valueOf(toMillis)},
+                null, null, "occurrence_scheduled_for ASC"
+        )) {
+            while (cursor.moveToNext()) {
+                String date = RoutineScheduleCalculator.occurrenceDate(cursor.getLong(0), zone);
+                String action = cursor.getString(1);
+                int[] counts = countsByDate.get(date);
+                if (counts == null) {
+                    counts = new int[2];
+                    countsByDate.put(date, counts);
+                }
+                if (LogType.TAKEN.getStorageValue().equals(action)) {
+                    counts[0]++;
+                } else if (LogType.SNOOZED.getStorageValue().equals(action)) {
+                    counts[1]++;
+                }
+            }
+        }
+        Map<String, MedicationDaySummary> result = new LinkedHashMap<>();
+        for (Map.Entry<String, int[]> entry : countsByDate.entrySet()) {
+            int[] counts = entry.getValue();
+            result.put(entry.getKey(), new MedicationDaySummary(entry.getKey(), counts[0], counts[1]));
+        }
+        return result;
     }
 
     private static DoseOccurrence readOccurrence(

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/history_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/color_surface">
@@ -7,6 +8,7 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipToPadding="false"
         android:fillViewport="true"
         android:scrollbars="none">
 
@@ -18,9 +20,10 @@
             android:paddingStart="20dp"
             android:paddingTop="18dp"
             android:paddingEnd="20dp"
-            android:paddingBottom="40dp">
+            android:paddingBottom="96dp">
 
             <TextView
+                android:id="@+id/history_header_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/module_history_title"
@@ -31,22 +34,35 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
+                android:text="@string/module_history_summary"
                 android:textAppearance="@style/TextAppearance.Lirou.Secondary" />
 
-            <TextView
-                android:id="@+id/module_history_legend"
+            <!-- Module filter chips (Tudo / Medicação / Rotina) -->
+            <LinearLayout
+                android:id="@+id/history_filter_row"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:text="@string/module_history_legend"
-                android:textAppearance="@style/TextAppearance.Lirou.Secondary" />
+                android:orientation="horizontal" />
+
+            <!-- Semantic color swatches legend -->
+            <LinearLayout
+                android:id="@+id/history_legend_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="12dp" />
 
             <TextView
                 android:id="@+id/history_empty"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:textAppearance="@style/TextAppearance.Lirou.Secondary" />
+                android:layout_marginTop="20dp"
+                android:text="@string/module_history_empty"
+                android:textAppearance="@style/TextAppearance.Lirou.Secondary"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/history_list"

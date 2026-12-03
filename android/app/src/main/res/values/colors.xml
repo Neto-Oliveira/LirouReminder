@@ -31,4 +31,30 @@
     <color name="color_error">#B3261E</color>
     <color name="color_status_bar">@color/platinum</color>
     <color name="color_navigation_bar">@color/indigo</color>
+
+    <!-- Accessible chip selection tokens (WCAG AA >= 4.5:1) -->
+    <color name="color_chip_selected_bg">@color/indigo</color>
+    <color name="color_chip_selected_text">#FFFFFFFF</color>
+    <color name="color_chip_unselected_bg">#EAEDF8</color>
+    <color name="color_chip_unselected_text">@color/indigo</color>
+    <color name="color_chip_unselected_stroke">#D5DAF0</color>
+
+    <!-- Low-energy / rescue badge tokens (WCAG AA >= 4.5:1) -->
+    <color name="color_badge_rescue_bg">#FFF0E0</color>
+    <color name="color_badge_rescue_text">#9E4F00</color>
+
+    <!-- Guilt-free heatmap semantic tokens -->
+    <color name="heatmap_not_scheduled">#E8EBF5</color>
+    <color name="heatmap_no_record">#D3D9EE</color>
+    <color name="heatmap_skipped">#B9C3E6</color>
+    <color name="heatmap_started">#758BFD</color>
+    <color name="heatmap_completed">#27187E</color>
+    <color name="heatmap_rescue">#FF8600</color>
+
+    <!-- Floating Stories-like swipe indicator tokens -->
+    <color name="swipe_indicator_bg">#F5FFFFFF</color>
+    <color name="swipe_indicator_border">#D5DAF0</color>
+    <color name="swipe_indicator_active_bg">@color/indigo</color>
+    <color name="swipe_indicator_icon_active">#FFFFFFFF</color>
+    <color name="swipe_indicator_icon_inactive">#5B587A</color>
 </resources>

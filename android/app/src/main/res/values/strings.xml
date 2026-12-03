@@ -146,6 +146,8 @@
     <string name="notification_text">Dose: %1$s. Horário: %2$s</string>
     <string name="notification_action_taken">Tomei</string>
     <string name="notification_action_snooze">Adiar 10 min</string>
+    <string name="medication_action_snooze_minutes">Adiar %1$d min</string>
+    <string name="dose_snoozed_minutes_feedback">Lembrete adiado em %1$d min</string>
 
     <string name="unit_tablet">comprimido</string>
     <string name="unit_tablets">comprimidos</string>

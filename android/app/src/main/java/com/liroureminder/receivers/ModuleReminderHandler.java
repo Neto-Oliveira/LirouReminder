@@ -8,11 +8,13 @@ import android.util.Log;
 
 import com.liroureminder.data.ModulesRepository;
 import com.liroureminder.model.Evaluation;
+import com.liroureminder.model.EvaluationMilestone;
 import com.liroureminder.model.EvaluationReminder;
 import com.liroureminder.model.RoutineActivity;
 import com.liroureminder.model.RoutineDayStatus;
 import com.liroureminder.model.RoutineLogEntry;
 import com.liroureminder.reminders.BootInfo;
+import com.liroureminder.reminders.EvaluationMessageFactory;
 import com.liroureminder.reminders.ModuleAlarmScheduler;
 import com.liroureminder.reminders.ModuleNotifier;
 import com.liroureminder.reminders.ModuleReminderCoordinator;
@@ -43,8 +45,11 @@ public final class ModuleReminderHandler {
 
     private static void dispatch(Context context, Intent intent) {
         String action = intent.getAction();
-        if (ModuleReminderReceiver.ACTION_EVALUATION.equals(action)) {
-            handleEvaluation(context, intent);
+        if (ModuleReminderReceiver.ACTION_EVALUATION.equals(action)
+                || ModuleReminderReceiver.ACTION_EVALUATION_STEP_DONE.equals(action)
+                || ModuleReminderReceiver.ACTION_EVALUATION_SNOOZE.equals(action)
+                || ModuleReminderReceiver.ACTION_EVALUATION_SNOOZE_ALARM.equals(action)) {
+            handleEvaluationAction(context, intent, action);
             return;
         }
 
@@ -61,7 +66,7 @@ public final class ModuleReminderHandler {
 
         try (ModulesRepository repository = new ModulesRepository(context)) {
             RoutineActivity activity = repository.findRoutineActivityById(activityId);
-            if (activity == null || !activity.isActive()) {
+            if (activity == null || activity.isArchived() || !activity.isActive()) {
                 notifier.cancelRoutine(activityId, occurrenceDate);
                 return;
             }
@@ -74,16 +79,32 @@ public final class ModuleReminderHandler {
             }
 
             String title = intent.getStringExtra(ModuleReminderReceiver.EXTRA_TITLE);
-            String firstStep = intent.getStringExtra(ModuleReminderReceiver.EXTRA_FIRST_STEP);
+            if (title == null || title.trim().isEmpty()) {
+                title = activity.getTitle();
+            }
+            String firstStep = intent.hasExtra(ModuleReminderReceiver.EXTRA_FIRST_STEP)
+                    ? intent.getStringExtra(ModuleReminderReceiver.EXTRA_FIRST_STEP)
+                    : activity.getFirstStep();
+            String rescueStep = intent.hasExtra(ModuleReminderReceiver.EXTRA_RESCUE_STEP)
+                    ? intent.getStringExtra(ModuleReminderReceiver.EXTRA_RESCUE_STEP)
+                    : activity.getRescueStep();
             ModuleAlarmScheduler scheduler = new ModuleAlarmScheduler(context);
+            boolean followupAfterStart = settings.isRoutineFollowupAfterStartEnabled();
 
-            if (ModuleReminderReceiver.ACTION_ROUTINE_START.equals(action)
-                    || ModuleReminderReceiver.ACTION_ROUTINE_FOLLOWUP.equals(action)) {
+            if (ModuleReminderReceiver.ACTION_ROUTINE_START.equals(action)) {
                 RoutineDayStatus status = repository.findRoutineDayStatus(activityId, occurrenceDate);
-                if (status != null && !status.isStarted() && !status.isCompleted()) {
+                if (status != null && status.canNotifyStart()) {
                     notifier.showRoutine(
-                            activityId, occurrenceDate, title, firstStep, revision,
-                            ModuleReminderReceiver.ACTION_ROUTINE_FOLLOWUP.equals(action), false
+                            activityId, occurrenceDate, title, firstStep, rescueStep, revision,
+                            false, false, false
+                    );
+                }
+            } else if (ModuleReminderReceiver.ACTION_ROUTINE_FOLLOWUP.equals(action)) {
+                RoutineDayStatus status = repository.findRoutineDayStatus(activityId, occurrenceDate);
+                if (status != null && status.canNotifyFollowup(followupAfterStart)) {
+                    notifier.showRoutine(
+                            activityId, occurrenceDate, title, firstStep, rescueStep, revision,
+                            true, false, status.isStarted()
                     );
                 }
             } else if (ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM.equals(action)) {
@@ -91,7 +112,13 @@ public final class ModuleReminderHandler {
                         activityId, occurrenceDate, revision
                 );
                 if (pending != null) {
-                    notifier.showRoutine(activityId, occurrenceDate, title, firstStep, revision, true, true);
+                    RoutineDayStatus status = repository.findRoutineDayStatus(activityId, occurrenceDate);
+                    if (status != null && !status.isTerminal()) {
+                        notifier.showRoutine(
+                                activityId, occurrenceDate, title, firstStep, rescueStep, revision,
+                                true, true, status.isStarted()
+                        );
+                    }
                 }
             } else if (ModuleReminderReceiver.ACTION_ROUTINE_STARTED.equals(action)) {
                 RoutineLogEntry.ReminderType source = sourceType(intent);
@@ -99,7 +126,10 @@ public final class ModuleReminderHandler {
                         activityId, occurrenceDate, source, revision, System.currentTimeMillis()
                 );
                 if (entry != null) {
-                    cancelOccurrence(context, scheduler, notifier, activity, occurrenceDate);
+                    ModuleReminderCoordinator.cancelRoutineOccurrenceAlarms(
+                            context, scheduler, notifier, activity, occurrenceDate,
+                            followupAfterStart
+                    );
                 }
             } else if (ModuleReminderReceiver.ACTION_ROUTINE_COMPLETED.equals(action)) {
                 RoutineLogEntry.ReminderType source = sourceType(intent);
@@ -107,20 +137,53 @@ public final class ModuleReminderHandler {
                         activityId, occurrenceDate, source, revision, System.currentTimeMillis()
                 );
                 if (entry != null) {
-                    cancelOccurrence(context, scheduler, notifier, activity, occurrenceDate);
+                    ModuleReminderCoordinator.cancelRoutineOccurrenceAlarms(
+                            context, scheduler, notifier, activity, occurrenceDate, false
+                    );
+                }
+            } else if (ModuleReminderReceiver.ACTION_ROUTINE_RESCUE.equals(action)) {
+                RoutineLogEntry.ReminderType source = sourceType(intent);
+                RoutineLogEntry entry = repository.completeRoutineRescue(
+                        activityId, occurrenceDate, source, revision, System.currentTimeMillis()
+                );
+                if (entry != null) {
+                    ModuleReminderCoordinator.cancelRoutineOccurrenceAlarms(
+                            context, scheduler, notifier, activity, occurrenceDate, false
+                    );
+                }
+            } else if (ModuleReminderReceiver.ACTION_ROUTINE_SKIP.equals(action)) {
+                RoutineLogEntry.ReminderType source = sourceType(intent);
+                RoutineLogEntry entry = repository.skipRoutine(
+                        activityId, occurrenceDate, source, revision, System.currentTimeMillis()
+                );
+                if (entry != null) {
+                    ModuleReminderCoordinator.cancelRoutineOccurrenceAlarms(
+                            context, scheduler, notifier, activity, occurrenceDate, false
+                    );
+                }
+            } else if (ModuleReminderReceiver.ACTION_ROUTINE_PAUSE.equals(action)) {
+                RoutineLogEntry.ReminderType source = sourceType(intent);
+                RoutineLogEntry entry = repository.pauseRoutineForDay(
+                        activityId, occurrenceDate, source, revision, System.currentTimeMillis()
+                );
+                if (entry != null) {
+                    ModuleReminderCoordinator.cancelRoutineOccurrenceAlarms(
+                            context, scheduler, notifier, activity, occurrenceDate, false
+                    );
                 }
             } else if (ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE.equals(action)) {
                 long nowWall = System.currentTimeMillis();
                 long nowElapsed = SystemClock.elapsedRealtime();
+                long snoozeDelayMillis = settings.getSnoozeDelayMillis();
                 RoutineDayStatus.PendingSnooze pending = repository.snoozeRoutine(
                         activityId, occurrenceDate, sourceType(intent), revision,
-                        nowWall, nowElapsed, ModuleReminderCoordinator.ROUTINE_SNOOZE_DELAY,
+                        nowWall, nowElapsed, snoozeDelayMillis,
                         nowWall - nowElapsed, BootInfo.currentBootCount(context)
                 );
                 if (pending != null) {
                     Intent alarm = ModuleReminderReceiver.routineIntent(
                             context, ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM,
-                            activityId, occurrenceDate, title, firstStep, revision
+                            activityId, occurrenceDate, title, firstStep, rescueStep, revision
                     );
                     String key = ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM + ":"
                             + activityId + ":" + occurrenceDate;
@@ -140,51 +203,95 @@ public final class ModuleReminderHandler {
         return RoutineLogEntry.ReminderType.START;
     }
 
-    private static void cancelOccurrence(
-            Context context,
-            ModuleAlarmScheduler scheduler,
-            ModuleNotifier notifier,
-            RoutineActivity activity,
-            String occurrenceDate
-    ) {
-        String[] actions = {
-                ModuleReminderReceiver.ACTION_ROUTINE_START,
-                ModuleReminderReceiver.ACTION_ROUTINE_FOLLOWUP,
-                ModuleReminderReceiver.ACTION_ROUTINE_SNOOZE_ALARM
-        };
-        for (String action : actions) {
-            Intent intent = ModuleReminderReceiver.routineIntent(
-                    context, action, activity.getId(), occurrenceDate,
-                    activity.getTitle(), activity.getFirstStep(), activity.getRevision()
-            );
-            scheduler.cancel(action + ":" + activity.getId() + ":" + occurrenceDate, intent);
-        }
-        notifier.cancelRoutine(activity.getId(), occurrenceDate);
-    }
-
-    private static void handleEvaluation(Context context, Intent intent) {
+    private static void handleEvaluationAction(Context context, Intent intent, String action) {
         ModuleSettings settings = new ModuleSettings(context);
-        if (!settings.isEvaluationsEnabled()) return;
         String key = intent.getStringExtra(ModuleReminderReceiver.EXTRA_REMINDER_KEY);
         long evaluationId = intent.getLongExtra(ModuleReminderReceiver.EXTRA_EVALUATION_ID, -1L);
         if (key == null || evaluationId <= 0) return;
 
+        ModuleNotifier notifier = new ModuleNotifier(context);
+        if (!settings.isEvaluationsEnabled()) {
+            notifier.cancelEvaluation(key);
+            return;
+        }
+
         try (ModulesRepository repository = new ModulesRepository(context)) {
             Evaluation evaluation = repository.findEvaluationById(evaluationId);
-            EvaluationReminder reminder = repository.findEvaluationReminderByKey(key);
-            if (evaluation == null || reminder == null || reminder.isFired() || !evaluation.isActive()) return;
-            long revision = intent.getLongExtra(ModuleReminderReceiver.EXTRA_REVISION, evaluation.getRevision());
-            if (revision != evaluation.getRevision() || reminder.getRevision() != revision) return;
-
-            String title = intent.getStringExtra(ModuleReminderReceiver.EXTRA_TITLE);
-            String message = intent.getStringExtra(ModuleReminderReceiver.EXTRA_MESSAGE);
-            String type = intent.getStringExtra(ModuleReminderReceiver.EXTRA_EVALUATION_TYPE);
-            int daysBefore = intent.getIntExtra(ModuleReminderReceiver.EXTRA_DAYS_BEFORE, 1);
-            new ModuleNotifier(context).showEvaluation(
-                    evaluationId, key, revision, title, message, type, daysBefore
+            if (evaluation == null || evaluation.isArchived() || !evaluation.isActive()) {
+                notifier.cancelEvaluation(key);
+                return;
+            }
+            long revision = intent.getLongExtra(
+                    ModuleReminderReceiver.EXTRA_REVISION, evaluation.getRevision()
             );
-            repository.markEvaluationReminderFired(key, System.currentTimeMillis());
+            if (revision != evaluation.getRevision()) {
+                notifier.cancelEvaluation(key);
+                return;
+            }
+
+            if (ModuleReminderReceiver.ACTION_EVALUATION.equals(action)) {
+                EvaluationReminder reminder = repository.findEvaluationReminderByKey(key);
+                if (reminder == null
+                        || reminder.isFired()
+                        || reminder.getRevision() != revision
+                        || evaluation.isCompleted()) {
+                    return;
+                }
+                // Marca como disparado ANTES de exibir a notificação para eliminar condição de corrida.
+                boolean marked = repository.markEvaluationReminderFired(
+                        key, System.currentTimeMillis()
+                );
+                if (!marked) {
+                    return;
+                }
+                int daysBefore = intent.getIntExtra(
+                        ModuleReminderReceiver.EXTRA_DAYS_BEFORE, reminder.getDaysBefore()
+                );
+                String message = buildFreshEvaluationMessage(repository, evaluation, daysBefore);
+                notifier.showEvaluation(
+                        evaluationId, key, revision, evaluation.getTitle(),
+                        message, evaluation.getType().name(), daysBefore
+                );
+            } else if (ModuleReminderReceiver.ACTION_EVALUATION_STEP_DONE.equals(action)) {
+                repository.completeNextMilestone(evaluationId, System.currentTimeMillis());
+                notifier.cancelEvaluation(key);
+            } else if (ModuleReminderReceiver.ACTION_EVALUATION_SNOOZE.equals(action)) {
+                int daysBefore = intent.getIntExtra(ModuleReminderReceiver.EXTRA_DAYS_BEFORE, 1);
+                String message = buildFreshEvaluationMessage(repository, evaluation, daysBefore);
+                Intent snoozeAlarm = ModuleReminderReceiver.evaluationActionIntent(
+                        context, ModuleReminderReceiver.ACTION_EVALUATION_SNOOZE_ALARM,
+                        evaluationId, key, revision, evaluation.getTitle(),
+                        message, evaluation.getType().name(), daysBefore
+                );
+                long triggerElapsed = SystemClock.elapsedRealtime()
+                        + ModuleReminderCoordinator.EVALUATION_SNOOZE_DELAY;
+                new ModuleAlarmScheduler(context).scheduleElapsed(
+                        "eval_snooze:" + key, triggerElapsed, snoozeAlarm
+                );
+                notifier.cancelEvaluation(key);
+            } else if (ModuleReminderReceiver.ACTION_EVALUATION_SNOOZE_ALARM.equals(action)) {
+                if (evaluation.isCompleted()) {
+                    notifier.cancelEvaluation(key);
+                    return;
+                }
+                int daysBefore = intent.getIntExtra(ModuleReminderReceiver.EXTRA_DAYS_BEFORE, 1);
+                String message = buildFreshEvaluationMessage(repository, evaluation, daysBefore);
+                notifier.showEvaluation(
+                        evaluationId, key, revision, evaluation.getTitle(),
+                        message, evaluation.getType().name(), daysBefore
+                );
+            }
         }
         ModuleReminderCoordinator.reconcile(context, ReconcileReason.RESUME);
+    }
+
+    private static String buildFreshEvaluationMessage(
+            ModulesRepository repository,
+            Evaluation evaluation,
+            int daysBefore
+    ) {
+        EvaluationMilestone nextStep = repository.findNextPendingMilestone(evaluation.getId());
+        String nextStepTitle = nextStep == null ? null : nextStep.getTitle();
+        return EvaluationMessageFactory.create(evaluation, daysBefore, nextStepTitle);
     }
 }

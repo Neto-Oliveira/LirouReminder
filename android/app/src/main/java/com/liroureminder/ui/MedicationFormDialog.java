@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputFilter;
@@ -310,7 +309,10 @@ public final class MedicationFormDialog {
             pill.setTypeface(Typeface.DEFAULT_BOLD);
             pill.setGravity(Gravity.CENTER);
             pill.setSingleLine(true);
-            pill.setPadding(dp(13), dp(9), dp(13), dp(9));
+            pill.setMinHeight(dp(44));
+            pill.setPadding(dp(14), dp(10), dp(14), dp(10));
+            pill.setClickable(true);
+            pill.setFocusable(true);
             pill.setOnClickListener(v -> onSelectDaysFilter(filter));
             daysFilterPills[i] = pill;
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
@@ -349,11 +351,11 @@ public final class MedicationFormDialog {
         TextView incBtn = createStepCircleButton("+", R.string.days_monthly_inc);
         incBtn.setOnClickListener(v -> adjustMonthlyDay(1));
 
-        row.addView(decBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        row.addView(decBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
         row.addView(monthlyLabelView, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         ));
-        row.addView(incBtn, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        row.addView(incBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
         container.addView(row, matchWrapParams());
 
         TextView hint = new TextView(activity);
@@ -461,7 +463,10 @@ public final class MedicationFormDialog {
             pill.setTypeface(Typeface.DEFAULT_BOLD);
             pill.setGravity(Gravity.CENTER);
             pill.setSingleLine(true);
+            pill.setMinHeight(dp(44));
             pill.setPadding(dp(6), dp(10), dp(6), dp(10));
+            pill.setClickable(true);
+            pill.setFocusable(true);
             pill.setOnClickListener(v -> {
                 selectedUnit = unit;
                 refreshUnitPills();
@@ -496,7 +501,10 @@ public final class MedicationFormDialog {
             pill.setTypeface(Typeface.DEFAULT_BOLD);
             pill.setGravity(Gravity.CENTER);
             pill.setSingleLine(true);
+            pill.setMinHeight(dp(44));
             pill.setPadding(dp(6), dp(10), dp(6), dp(10));
+            pill.setClickable(true);
+            pill.setFocusable(true);
             pill.setOnClickListener(v -> {
                 selectedTopMode = mode;
                 refreshTopModePills();
@@ -520,7 +528,7 @@ public final class MedicationFormDialog {
         row.setGravity(Gravity.CENTER);
         String[] initials = activity.getResources().getStringArray(R.array.weekday_initial_labels);
         String[] descriptions = activity.getResources().getStringArray(R.array.weekday_short_labels);
-        int size = dp(38);
+        int height = dp(44);
         for (int i = 0; i < 7; i++) {
             final int index = i;
             TextView chip = new TextView(activity);
@@ -529,6 +537,8 @@ public final class MedicationFormDialog {
             chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             chip.setTypeface(Typeface.DEFAULT_BOLD);
             chip.setGravity(Gravity.CENTER);
+            chip.setClickable(true);
+            chip.setFocusable(true);
             chip.setOnClickListener(v -> {
                 if (selectedDaysFilter == DaysFilter.ONCE_A_WEEK) {
                     selectSingleWeekday(index);
@@ -539,9 +549,9 @@ public final class MedicationFormDialog {
                 refreshWeekdayChips();
             });
             weekdayChips[i] = chip;
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, height, 1f);
             if (i > 0) {
-                params.setMarginStart(dp(6));
+                params.setMarginStart(dp(4));
             }
             row.addView(chip, params);
         }
@@ -571,16 +581,7 @@ public final class MedicationFormDialog {
 
     private void refreshWeekdayChips() {
         for (int i = 0; i < 7; i++) {
-            boolean active = weekdaySelected[i];
-            GradientDrawable bg = new GradientDrawable();
-            bg.setShape(GradientDrawable.OVAL);
-            bg.setColor(activity.getColor(
-                    active ? R.color.cornflower : R.color.color_pill_bg
-            ));
-            weekdayChips[i].setBackground(bg);
-            weekdayChips[i].setTextColor(active
-                    ? Color.WHITE
-                    : activity.getColor(R.color.color_text_secondary));
+            ModuleUi.styleChip(weekdayChips[i], weekdaySelected[i]);
         }
     }
 
@@ -589,15 +590,7 @@ public final class MedicationFormDialog {
     }
 
     private void styleSelectablePill(TextView pill, boolean selected) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(999));
-        bg.setColor(activity.getColor(
-                selected ? R.color.cornflower : R.color.color_pill_bg
-        ));
-        pill.setBackground(bg);
-        pill.setTextColor(selected
-                ? Color.WHITE
-                : activity.getColor(R.color.color_pill_text));
+        ModuleUi.styleChip(pill, selected);
     }
 
     private void updateScheduleFieldsVisibility() {

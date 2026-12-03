@@ -186,7 +186,7 @@ public final class ReminderReceiver extends BroadcastReceiver {
         long nowElapsed = SystemClock.elapsedRealtime();
         PendingSnooze pending = repository.snoozeOccurrence(
                 medication.getId(), occurrenceScheduledFor, reminderScheduledFor, revision,
-                nowWall, nowElapsed, MedicationAlarmScheduler.SNOOZE_DELAY_MILLIS,
+                nowWall, nowElapsed, scheduler.getSnoozeDelayMillis(),
                 nowWall - nowElapsed, BootInfo.currentBootCount(context)
         );
         if (pending == null) {

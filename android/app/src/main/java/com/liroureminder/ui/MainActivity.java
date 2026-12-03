@@ -7,7 +7,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -15,12 +14,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.TypedValue;
-import android.view.DisplayCutout;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.WindowInsets;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -67,6 +64,8 @@ public final class MainActivity extends Activity {
     private MedicationRepository repository;
     private MedicationAlarmScheduler alarmScheduler;
     private MedicationNotifier notifier;
+    private ModuleSettings moduleSettings;
+    private ModuleNotifier moduleNotifier;
 
     private LinearLayout statusContainer;
     private View heroActiveContent;
@@ -81,6 +80,7 @@ public final class MainActivity extends Activity {
     private TextView heroDayBadge;
     private View heroBtnTaken;
     private View heroBtnSnooze;
+    private TextView heroBtnSnoozeLabel;
 
     private TextView todayProgressText;
     private ProgressBar todayProgressBar;
@@ -108,7 +108,9 @@ public final class MainActivity extends Activity {
         notifier = new MedicationNotifier(this);
         notifier.createChannel();
         modulesRepository = new ModulesRepository(this);
-        new ModuleNotifier(this).createChannels();
+        moduleSettings = new ModuleSettings(this);
+        moduleNotifier = new ModuleNotifier(this);
+        moduleNotifier.createChannels();
         setContentView(R.layout.activity_shell);
         bindViews();
         applySystemBarInsets();
@@ -117,15 +119,16 @@ public final class MainActivity extends Activity {
     }
 
     private void initializeModules() {
-        ModuleSettings moduleSettings = new ModuleSettings(this);
         routineController = new RoutineController(this, modulesRepository);
         evaluationController = new EvaluationController(this, modulesRepository);
-        historyController = new HistoryController(this, modulesRepository);
+        historyController = new HistoryController(
+                this, repository, modulesRepository, moduleSettings
+        );
 
         areaNavigation = new AreaNavigationController(
                 this,
-                findViewById(R.id.area_flipper),
-                findViewById(R.id.area_nav),
+                findViewById(R.id.area_pager),
+                findViewById(R.id.swipe_indicator_bar),
                 new AreaNavigationController.SettingsProvider() {
                     @Override
                     public boolean isMedicationEnabled() {
@@ -144,6 +147,7 @@ public final class MainActivity extends Activity {
                 },
                 this::refreshArea
         );
+        bindHeaderIndicatorShortcuts();
         settingsController = new SettingsController(
                 this,
                 new SettingsController.Store() {
@@ -176,21 +180,75 @@ public final class MainActivity extends Activity {
                     public void setEvaluationsEnabled(boolean enabled) {
                         moduleSettings.setEvaluationsEnabled(enabled);
                     }
+
+                    @Override
+                    public boolean isRoutineFollowupAfterStartEnabled() {
+                        return moduleSettings.isRoutineFollowupAfterStartEnabled();
+                    }
+
+                    @Override
+                    public void setRoutineFollowupAfterStartEnabled(boolean enabled) {
+                        moduleSettings.setRoutineFollowupAfterStartEnabled(enabled);
+                    }
+
+                    @Override
+                    public int getSnoozeMinutes() {
+                        return moduleSettings.getSnoozeMinutes();
+                    }
+
+                    @Override
+                    public void setSnoozeMinutes(int minutes) {
+                        moduleSettings.setSnoozeMinutes(minutes);
+                    }
                 },
                 () -> {
                     areaNavigation.refresh();
+                    updatePermissionWarnings();
+                    updateHeroSnoozeLabel();
+                    routineController.refresh();
+                    historyController.refresh();
                     ReminderExecution.execute(() -> {
                         synchronized (ReminderExecution.LOCK) {
                             SystemEventsReceiver.reconcile(
                                     getApplicationContext(), ReconcileReason.RESUME
                             );
                         }
-                        runOnUiThread(() -> refreshArea(AppArea.SETTINGS));
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                refreshArea(areaNavigation.getCurrentArea());
+                            }
+                        });
                     });
                 }
         );
         areaNavigation.refresh();
+        updateHeroSnoozeLabel();
         handleAreaIntent(getIntent());
+    }
+
+    private void bindHeaderIndicatorShortcuts() {
+        int[] headerIds = {
+                R.id.med_header_title,
+                R.id.routine_header_title,
+                R.id.evaluations_header_title,
+                R.id.history_header_title,
+                R.id.settings_header_title
+        };
+        for (int id : headerIds) {
+            View header = findViewById(id);
+            if (header != null) {
+                header.setOnClickListener(v -> areaNavigation.revealIndicatorTemporarily());
+            }
+        }
+    }
+
+    private void updateHeroSnoozeLabel() {
+        if (heroBtnSnoozeLabel != null && moduleSettings != null) {
+            heroBtnSnoozeLabel.setText(getString(
+                    R.string.medication_action_snooze_minutes,
+                    moduleSettings.getSnoozeMinutes()
+            ));
+        }
     }
 
     private void refreshArea(AppArea area) {
@@ -209,6 +267,7 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updatePermissionWarnings();
+        updateHeroSnoozeLabel();
         areaNavigation.refresh();
         refreshArea(AppArea.ROUTINE);
         refreshArea(AppArea.EVALUATIONS);
@@ -218,6 +277,9 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (areaNavigation != null) {
+            areaNavigation.destroy();
+        }
         repository.close();
         modulesRepository.close();
         super.onDestroy();
@@ -245,7 +307,7 @@ public final class MainActivity extends Activity {
         ImageButton historyBtn = findViewById(R.id.btn_history);
         historyBtn.setOnClickListener(v -> showHistoryDialog());
 
-        statusContainer = findViewById(R.id.status_container);
+        statusContainer = findViewById(R.id.global_status_container);
         heroActiveContent = findViewById(R.id.hero_active_content);
         heroEmptyContent = findViewById(R.id.hero_empty_content);
         heroEmptyIcon = findViewById(R.id.hero_empty_icon);
@@ -258,6 +320,7 @@ public final class MainActivity extends Activity {
         heroDayBadge = findViewById(R.id.hero_day_badge);
         heroBtnTaken = findViewById(R.id.hero_btn_taken);
         heroBtnSnooze = findViewById(R.id.hero_btn_snooze);
+        heroBtnSnoozeLabel = findViewById(R.id.hero_btn_snooze_label);
 
         todayProgressText = findViewById(R.id.today_progress_text);
         todayProgressBar = findViewById(R.id.today_progress_bar);
@@ -292,49 +355,20 @@ public final class MainActivity extends Activity {
     }
 
     private void applySystemBarInsets() {
-        View root = findViewById(R.id.root_container);
-        View scrollContent = findViewById(R.id.scroll_content);
-        int baseSide = dp(20);
-        int baseTop = dp(18);
-        int baseScrollBottom = dp(104);
-        int baseFabMargin = dp(20);
-
-        root.setOnApplyWindowInsetsListener((view, windowInsets) -> {
-            int left;
-            int top;
-            int right;
-            int bottom;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                Insets bars = windowInsets.getInsets(WindowInsets.Type.systemBars());
-                Insets cutout = windowInsets.getInsets(WindowInsets.Type.displayCutout());
-                left = Math.max(bars.left, cutout.left);
-                top = Math.max(bars.top, cutout.top);
-                right = Math.max(bars.right, cutout.right);
-                bottom = Math.max(bars.bottom, cutout.bottom);
-            } else {
-                left = windowInsets.getSystemWindowInsetLeft();
-                top = windowInsets.getSystemWindowInsetTop();
-                right = windowInsets.getSystemWindowInsetRight();
-                bottom = windowInsets.getSystemWindowInsetBottom();
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    DisplayCutout cutout = windowInsets.getDisplayCutout();
-                    if (cutout != null) {
-                        left = Math.max(left, cutout.getSafeInsetLeft());
-                        top = Math.max(top, cutout.getSafeInsetTop());
-                        right = Math.max(right, cutout.getSafeInsetRight());
-                        bottom = Math.max(bottom, cutout.getSafeInsetBottom());
-                    }
-                }
-            }
-            scrollContent.setPadding(
-                    baseSide + left, baseTop + top, baseSide + right, baseScrollBottom + bottom
-            );
-            FrameLayout.LayoutParams fabParams = (FrameLayout.LayoutParams) fabAdd.getLayoutParams();
-            fabParams.rightMargin = baseFabMargin + right;
-            fabParams.bottomMargin = baseFabMargin + bottom;
-            fabAdd.setLayoutParams(fabParams);
+        View shellColumn = findViewById(R.id.shell_content_column);
+        shellColumn.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+            int[] bars = ModuleUi.extractSystemBarInsets(windowInsets);
+            shellColumn.setPadding(bars[0], bars[1], bars[2], 0);
             return windowInsets;
         });
+
+        ModuleUi.applyPageWithFabInsets(
+                findViewById(R.id.root_container),
+                findViewById(R.id.scroll_content),
+                fabAdd,
+                104,
+                20
+        );
     }
 
     private void reloadScreenAsync(boolean reconcileFirst) {
@@ -898,7 +932,12 @@ public final class MainActivity extends Activity {
                 if (!isFinishing() && !isDestroyed()) {
                     if (pending != null) {
                         Toast.makeText(
-                                this, R.string.dose_snoozed_feedback, Toast.LENGTH_SHORT
+                                this,
+                                getString(
+                                        R.string.dose_snoozed_minutes_feedback,
+                                        moduleSettings.getSnoozeMinutes()
+                                ),
+                                Toast.LENGTH_SHORT
                         ).show();
                     }
                     renderScreen(data);
@@ -937,7 +976,11 @@ public final class MainActivity extends Activity {
         });
 
         TextView snoozeBtn = createPillDialogButton(
-                getString(R.string.hero_action_snooze), R.drawable.bg_pill_subtle,
+                getString(
+                        R.string.medication_action_snooze_minutes,
+                        moduleSettings.getSnoozeMinutes()
+                ),
+                R.drawable.bg_pill_subtle,
                 getColor(R.color.color_pill_text)
         );
         snoozeBtn.setOnClickListener(v -> {
@@ -1189,6 +1232,16 @@ public final class MainActivity extends Activity {
 
     private void updatePermissionWarnings() {
         statusContainer.removeAllViews();
+        boolean medEnabled = moduleSettings != null && moduleSettings.isMedicationEnabled();
+        boolean routineEnabled = moduleSettings != null && moduleSettings.isRoutineEnabled();
+        boolean evalEnabled = moduleSettings != null && moduleSettings.isEvaluationsEnabled();
+        boolean anyModuleEnabled = medEnabled || routineEnabled || evalEnabled;
+
+        if (!anyModuleEnabled) {
+            statusContainer.setVisibility(View.GONE);
+            return;
+        }
+
         boolean appAllowed = areAppNotificationsAllowed();
         if (!appAllowed) {
             addPermissionBanner(
@@ -1196,12 +1249,41 @@ public final class MainActivity extends Activity {
                     R.string.open_notification_settings,
                     this::openNotificationSettings
             );
-        } else if (!notifier.isChannelEnabled()) {
-            addPermissionBanner(
-                    R.string.notification_channel_warning,
-                    R.string.open_channel_settings,
-                    this::openChannelSettings
-            );
+        } else {
+            boolean medChannelBlocked = medEnabled && !notifier.isChannelEnabled();
+            boolean routineChannelBlocked = routineEnabled
+                    && moduleNotifier != null && !moduleNotifier.isRoutineChannelEnabled();
+            boolean evalChannelBlocked = evalEnabled
+                    && moduleNotifier != null && !moduleNotifier.isEvaluationChannelEnabled();
+            int blockedCount = (medChannelBlocked ? 1 : 0)
+                    + (routineChannelBlocked ? 1 : 0)
+                    + (evalChannelBlocked ? 1 : 0);
+
+            if (blockedCount == 1 && medChannelBlocked) {
+                addPermissionBanner(
+                        R.string.notification_channel_warning,
+                        R.string.open_channel_settings,
+                        () -> openChannelSettings(notifier.getChannelId())
+                );
+            } else if (blockedCount == 1 && routineChannelBlocked) {
+                addPermissionBanner(
+                        R.string.permission_warning_channels_disabled,
+                        R.string.open_channel_settings,
+                        () -> openChannelSettings(ModuleNotifier.ROUTINE_CHANNEL)
+                );
+            } else if (blockedCount == 1 && evalChannelBlocked) {
+                addPermissionBanner(
+                        R.string.permission_warning_channels_disabled,
+                        R.string.open_channel_settings,
+                        () -> openChannelSettings(ModuleNotifier.EVALUATION_CHANNEL)
+                );
+            } else if (blockedCount > 1) {
+                addPermissionBanner(
+                        R.string.permission_warning_channels_disabled,
+                        R.string.open_notification_settings,
+                        this::openNotificationSettings
+                );
+            }
         }
         if (!alarmScheduler.canScheduleExactAlarms()) {
             addPermissionBanner(
@@ -1333,10 +1415,10 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void openChannelSettings() {
+    private void openChannelSettings(String channelId) {
         Intent intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
         intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-        intent.putExtra(Settings.EXTRA_CHANNEL_ID, notifier.getChannelId());
+        intent.putExtra(Settings.EXTRA_CHANNEL_ID, channelId);
         try {
             startActivity(intent);
         } catch (ActivityNotFoundException exception) {

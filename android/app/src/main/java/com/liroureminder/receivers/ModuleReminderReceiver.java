@@ -14,7 +14,14 @@ public final class ModuleReminderReceiver extends BroadcastReceiver {
     public static final String ACTION_ROUTINE_COMPLETED = "com.liroureminder.action.ROUTINE_COMPLETED";
     public static final String ACTION_ROUTINE_SNOOZE = "com.liroureminder.action.ROUTINE_SNOOZE";
     public static final String ACTION_ROUTINE_SNOOZE_ALARM = "com.liroureminder.action.ROUTINE_SNOOZE_ALARM";
+    public static final String ACTION_ROUTINE_SKIP = "com.liroureminder.action.ROUTINE_SKIP";
+    public static final String ACTION_ROUTINE_PAUSE = "com.liroureminder.action.ROUTINE_PAUSE";
+    public static final String ACTION_ROUTINE_RESCUE = "com.liroureminder.action.ROUTINE_RESCUE";
+
     public static final String ACTION_EVALUATION = "com.liroureminder.action.EVALUATION";
+    public static final String ACTION_EVALUATION_STEP_DONE = "com.liroureminder.action.EVALUATION_STEP_DONE";
+    public static final String ACTION_EVALUATION_SNOOZE = "com.liroureminder.action.EVALUATION_SNOOZE";
+    public static final String ACTION_EVALUATION_SNOOZE_ALARM = "com.liroureminder.action.EVALUATION_SNOOZE_ALARM";
 
     public static final String EXTRA_AREA = "module_area";
     public static final String EXTRA_ACTIVITY_ID = "activity_id";
@@ -22,6 +29,7 @@ public final class ModuleReminderReceiver extends BroadcastReceiver {
     public static final String EXTRA_OCCURRENCE_DATE = "occurrence_date";
     public static final String EXTRA_TITLE = "title";
     public static final String EXTRA_FIRST_STEP = "first_step";
+    public static final String EXTRA_RESCUE_STEP = "rescue_step";
     public static final String EXTRA_REVISION = "revision";
     public static final String EXTRA_REMINDER_KEY = "module_reminder_key";
     public static final String EXTRA_DAYS_BEFORE = "days_before";
@@ -43,6 +51,21 @@ public final class ModuleReminderReceiver extends BroadcastReceiver {
             String firstStep,
             long revision
     ) {
+        return routineIntent(
+                context, action, activityId, occurrenceDate, title, firstStep, null, revision
+        );
+    }
+
+    public static Intent routineIntent(
+            Context context,
+            String action,
+            long activityId,
+            String occurrenceDate,
+            String title,
+            String firstStep,
+            String rescueStep,
+            long revision
+    ) {
         Intent intent = new Intent(context, ModuleReminderReceiver.class);
         intent.setAction(action);
         intent.setData(Uri.parse(
@@ -53,6 +76,7 @@ public final class ModuleReminderReceiver extends BroadcastReceiver {
         intent.putExtra(EXTRA_OCCURRENCE_DATE, occurrenceDate);
         intent.putExtra(EXTRA_TITLE, title);
         intent.putExtra(EXTRA_FIRST_STEP, firstStep);
+        intent.putExtra(EXTRA_RESCUE_STEP, rescueStep);
         intent.putExtra(EXTRA_REVISION, revision);
         return intent;
     }
@@ -67,9 +91,28 @@ public final class ModuleReminderReceiver extends BroadcastReceiver {
             String type,
             int daysBefore
     ) {
+        return evaluationActionIntent(
+                context, ACTION_EVALUATION, evaluationId, reminderKey, revision,
+                title, message, type, daysBefore
+        );
+    }
+
+    public static Intent evaluationActionIntent(
+            Context context,
+            String action,
+            long evaluationId,
+            String reminderKey,
+            long revision,
+            String title,
+            String message,
+            String type,
+            int daysBefore
+    ) {
         Intent intent = new Intent(context, ModuleReminderReceiver.class);
-        intent.setAction(ACTION_EVALUATION);
-        intent.setData(Uri.parse("liroureminder://evaluation/" + evaluationId + "/" + reminderKey));
+        intent.setAction(action);
+        intent.setData(Uri.parse(
+                "liroureminder://evaluation/" + evaluationId + "/" + reminderKey + "/" + action
+        ));
         intent.putExtra(EXTRA_AREA, "EVALUATIONS");
         intent.putExtra(EXTRA_EVALUATION_ID, evaluationId);
         intent.putExtra(EXTRA_REMINDER_KEY, reminderKey);

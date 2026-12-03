@@ -5,32 +5,32 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 
+import com.liroureminder.R;
+
 import java.util.List;
 import java.util.Objects;
 
 /**
- * Heatmap de histórico com colunas semanais e linhas de segunda-feira a domingo.
- * Os dados são alinhados à direita para que o dia mais recente fique no último espaço.
+ * Heatmap de histórico estilo GitHub com colunas semanais, rótulos de mês no topo e
+ * alinhamento real por dia da semana (linha 0 = segunda-feira .. linha 6 = domingo).
  */
 public final class HeatmapView extends View {
-    public static final int DEFAULT_WEEKS = 12;
-
+    public static final int DEFAULT_WEEKS = 26;
     private static final int DAYS_PER_WEEK = 7;
-    private static final int COLOR_NOT_SCHEDULED = Color.rgb(0xF1, 0xF2, 0xF6);
-    private static final int COLOR_NO_RECORD = Color.rgb(0xAE, 0xB8, 0xFE);
-    private static final int COLOR_STARTED = Color.rgb(0x75, 0x8B, 0xFD);
-    private static final int COLOR_COMPLETED = Color.rgb(0x27, 0x18, 0x7E);
 
     public enum Status {
         NOT_SCHEDULED,
         NO_RECORD,
+        SKIPPED,
         STARTED,
+        RESCUE_COMPLETED,
         COMPLETED
     }
 
@@ -41,17 +41,25 @@ public final class HeatmapView extends View {
 
     private final Paint cellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint selectedBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint monthLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF cellRect = new RectF();
     private final int[] statusColors = new int[Status.values().length];
+
     private final int cellSizePx;
     private final int cellGapPx;
     private final float cornerRadiusPx;
+    private final int monthHeaderHeightPx;
     private final int touchSlop;
 
     private Status[] days = new Status[0];
+    private String[] monthLabels = new String[0];
     private int weeks = DEFAULT_WEEKS;
+    private int endDayOfWeekIso = DAYS_PER_WEEK; // 1 = Seg .. 7 = Dom
     private OnDayClickListener onDayClickListener;
+    private String accessibilityTitle;
     private int pressedDayIndex = -1;
+    private int selectedDayIndex = -1;
     private float downX;
     private float downY;
 
@@ -67,38 +75,82 @@ public final class HeatmapView extends View {
         super(context, attrs, defStyleAttr);
 
         cellSizePx = dimension(TypedValue.COMPLEX_UNIT_DIP, 14f);
-        cellGapPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 3f);
-        cornerRadiusPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 3f);
+        cellGapPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 3.5f);
+        cornerRadiusPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 3.5f);
+        monthHeaderHeightPx = dimension(TypedValue.COMPLEX_UNIT_DIP, 18f);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
 
         cellPaint.setStyle(Paint.Style.FILL);
         borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(dimension(TypedValue.COMPLEX_UNIT_DIP, 1f));
-        borderPaint.setColor(COLOR_STARTED);
+        borderPaint.setStrokeWidth(dimension(TypedValue.COMPLEX_UNIT_DIP, 0.75f));
+        borderPaint.setColor(Color.TRANSPARENT);
 
-        statusColors[Status.NOT_SCHEDULED.ordinal()] = COLOR_NOT_SCHEDULED;
-        statusColors[Status.NO_RECORD.ordinal()] = COLOR_NO_RECORD;
-        statusColors[Status.STARTED.ordinal()] = COLOR_STARTED;
-        statusColors[Status.COMPLETED.ordinal()] = COLOR_COMPLETED;
+        selectedBorderPaint.setStyle(Paint.Style.STROKE);
+        selectedBorderPaint.setStrokeWidth(dimension(TypedValue.COMPLEX_UNIT_DIP, 1.8f));
+        selectedBorderPaint.setColor(context.getColor(R.color.color_text_primary));
+
+        monthLabelPaint.setTextSize(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_SP, 10f, getResources().getDisplayMetrics()
+        ));
+        monthLabelPaint.setTypeface(Typeface.DEFAULT_BOLD);
+        monthLabelPaint.setColor(context.getColor(R.color.color_text_secondary));
+
+        statusColors[Status.NOT_SCHEDULED.ordinal()] = context.getColor(R.color.heatmap_not_scheduled);
+        statusColors[Status.NO_RECORD.ordinal()] = context.getColor(R.color.heatmap_no_record);
+        statusColors[Status.SKIPPED.ordinal()] = context.getColor(R.color.heatmap_skipped);
+        statusColors[Status.STARTED.ordinal()] = context.getColor(R.color.heatmap_started);
+        statusColors[Status.RESCUE_COMPLETED.ordinal()] = context.getColor(R.color.heatmap_rescue);
+        statusColors[Status.COMPLETED.ordinal()] = context.getColor(R.color.heatmap_completed);
 
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
         updateAccessibilityDescription();
     }
 
+    public int getCellSizePx() {
+        return cellSizePx;
+    }
+
+    public int getCellGapPx() {
+        return cellGapPx;
+    }
+
+    public int getMonthHeaderHeightPx() {
+        return monthLabels.length > 0 ? monthHeaderHeightPx : 0;
+    }
+
+    public void setAccessibilityTitle(String title) {
+        this.accessibilityTitle = title;
+        updateAccessibilityDescription();
+    }
+
     /**
-     * Substitui todos os dados. A lista deve estar ordenada do dia mais antigo ao mais recente.
-     * Se houver menos de weeks * 7 itens, os espaços iniciais aparecem como NOT_SCHEDULED.
-     * O último item ocupa o canto inferior direito (domingo da última semana).
+     * Compatibilidade retroativa: assume que o último item cai no domingo (ISO 7).
      */
     public void setData(List<Status> days, int weeks) {
+        setData(days, weeks, DAYS_PER_WEEK, null);
+    }
+
+    /**
+     * Substitui os dados alinhando o último dia no {@code endDayOfWeekIso} (1 = segunda .. 7 = domingo)
+     * da última coluna semanal, sem deslocar os dias da semana quando hoje não é domingo.
+     */
+    public void setData(
+            List<Status> days,
+            int weeks,
+            int endDayOfWeekIso,
+            List<String> weekMonthLabels
+    ) {
         Objects.requireNonNull(days, "days == null");
         if (weeks <= 0 || weeks > Integer.MAX_VALUE / DAYS_PER_WEEK) {
             throw new IllegalArgumentException("weeks deve ser maior que zero e ter tamanho válido");
         }
+        if (endDayOfWeekIso < 1 || endDayOfWeekIso > DAYS_PER_WEEK) {
+            throw new IllegalArgumentException("endDayOfWeekIso deve estar entre 1 e 7");
+        }
 
-        int capacity = weeks * DAYS_PER_WEEK;
-        if (days.size() > capacity) {
-            throw new IllegalArgumentException("days não pode exceder weeks * 7");
+        int maxSlots = (weeks - 1) * DAYS_PER_WEEK + endDayOfWeekIso;
+        if (days.size() > maxSlots) {
+            throw new IllegalArgumentException("days excede a capacidade da grade alinhada");
         }
 
         Status[] copy = new Status[days.size()];
@@ -108,16 +160,19 @@ public final class HeatmapView extends View {
 
         this.days = copy;
         this.weeks = weeks;
+        this.endDayOfWeekIso = endDayOfWeekIso;
+        if (weekMonthLabels != null && !weekMonthLabels.isEmpty()) {
+            this.monthLabels = weekMonthLabels.toArray(new String[0]);
+        } else {
+            this.monthLabels = new String[0];
+        }
         pressedDayIndex = -1;
+        selectedDayIndex = -1;
         updateAccessibilityDescription();
         requestLayout();
         invalidate();
     }
 
-    /**
-     * Define as quatro cores preenchidas. O chamador pode resolver atributos do tema e chamar
-     * este método novamente ao alternar entre tema claro e escuro.
-     */
     public void setStatusColors(
             int notScheduledColor,
             int noRecordColor,
@@ -131,9 +186,40 @@ public final class HeatmapView extends View {
         invalidate();
     }
 
-    /** Define a cor do contorno usado para separar as células do fundo. */
+    public void setStatusColors(
+            int notScheduledColor,
+            int noRecordColor,
+            int skippedColor,
+            int startedColor,
+            int rescueCompletedColor,
+            int completedColor
+    ) {
+        statusColors[Status.NOT_SCHEDULED.ordinal()] = notScheduledColor;
+        statusColors[Status.NO_RECORD.ordinal()] = noRecordColor;
+        statusColors[Status.SKIPPED.ordinal()] = skippedColor;
+        statusColors[Status.STARTED.ordinal()] = startedColor;
+        statusColors[Status.RESCUE_COMPLETED.ordinal()] = rescueCompletedColor;
+        statusColors[Status.COMPLETED.ordinal()] = completedColor;
+        invalidate();
+    }
+
     public void setCellBorderColor(int color) {
         borderPaint.setColor(color);
+        invalidate();
+    }
+
+    public void setSelectedBorderColor(int color) {
+        selectedBorderPaint.setColor(color);
+        invalidate();
+    }
+
+    public void setLabelTextColor(int color) {
+        monthLabelPaint.setColor(color);
+        invalidate();
+    }
+
+    public void setSelectedDayIndex(int index) {
+        selectedDayIndex = (index >= 0 && index < days.length) ? index : -1;
         invalidate();
     }
 
@@ -148,7 +234,6 @@ public final class HeatmapView extends View {
         int desiredWidth = Math.max(getSuggestedMinimumWidth(), desiredGridWidth());
         int desiredHeight = Math.max(getSuggestedMinimumHeight(), desiredGridHeight());
 
-        // Não limitar AT_MOST à largura disponível: o HorizontalScrollView precisa da largura total.
         int measuredWidth = MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.EXACTLY
                 ? MeasureSpec.getSize(widthMeasureSpec)
                 : desiredWidth;
@@ -162,25 +247,51 @@ public final class HeatmapView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
 
-        int leadingEmptySlots = leadingEmptySlots();
-        int capacity = weeks * DAYS_PER_WEEK;
         int stride = cellSizePx + cellGapPx;
+        int headerHeight = getMonthHeaderHeightPx();
         float radius = Math.min(cornerRadiusPx, cellSizePx / 2f);
         float borderInset = borderPaint.getStrokeWidth() / 2f;
+        float selectedInset = selectedBorderPaint.getStrokeWidth() / 2f;
 
-        for (int slot = 0; slot < capacity; slot++) {
-            int dayIndex = slot - leadingEmptySlots;
+        // Rótulos de mês ao longo do topo das colunas
+        if (headerHeight > 0) {
+            Paint.FontMetrics fm = monthLabelPaint.getFontMetrics();
+            float baseline = getPaddingTop() + headerHeight - dimension(TypedValue.COMPLEX_UNIT_DIP, 5f)
+                    - Math.max(0f, fm.bottom / 2f);
+            int limit = Math.min(weeks, monthLabels.length);
+            for (int col = 0; col < limit; col++) {
+                String label = monthLabels[col];
+                if (label != null && !label.isEmpty()) {
+                    float x = getPaddingLeft() + col * stride;
+                    canvas.drawText(label, x, baseline, monthLabelPaint);
+                }
+            }
+        }
+
+        int lastSlot = lastOccupiedSlot();
+        int firstDaySlot = firstDaySlot();
+
+        for (int slot = 0; slot <= lastSlot; slot++) {
+            int dayIndex = slot - firstDaySlot;
             Status status = dayIndex >= 0 ? days[dayIndex] : Status.NOT_SCHEDULED;
             int column = slot / DAYS_PER_WEEK;
             int row = slot % DAYS_PER_WEEK;
             float left = getPaddingLeft() + column * stride;
-            float top = getPaddingTop() + row * stride;
+            float top = getPaddingTop() + headerHeight + row * stride;
 
             cellRect.set(left, top, left + cellSizePx, top + cellSizePx);
             cellPaint.setColor(statusColors[status.ordinal()]);
             canvas.drawRoundRect(cellRect, radius, radius, cellPaint);
 
-            if (borderPaint.getColor() != Color.TRANSPARENT) {
+            if (dayIndex >= 0 && dayIndex == selectedDayIndex) {
+                cellRect.inset(selectedInset, selectedInset);
+                canvas.drawRoundRect(
+                        cellRect,
+                        Math.max(0f, radius - selectedInset),
+                        Math.max(0f, radius - selectedInset),
+                        selectedBorderPaint
+                );
+            } else if (borderPaint.getColor() != Color.TRANSPARENT) {
                 cellRect.inset(borderInset, borderInset);
                 canvas.drawRoundRect(
                         cellRect,
@@ -221,7 +332,9 @@ public final class HeatmapView extends View {
                     int dayIndex = pressedDayIndex;
                     Status status = days[dayIndex];
                     OnDayClickListener listener = onDayClickListener;
+                    selectedDayIndex = dayIndex;
                     clearPressedDay();
+                    invalidate();
                     performClick();
                     if (listener != null) {
                         listener.onDayClick(dayIndex, status);
@@ -244,11 +357,17 @@ public final class HeatmapView extends View {
         return true;
     }
 
+    /**
+     * Cria uma coluna fixa alinhada com as 7 linhas (S T Q Q S S D) para ficar à esquerda do
+     * HorizontalScrollView sem sumir ao rolar as semanas.
+     */
+    public View createWeekdayAxisView() {
+        return new WeekdayAxisView(getContext(), this);
+    }
+
     private int dimension(int unit, float value) {
         return Math.round(TypedValue.applyDimension(
-                unit,
-                value,
-                getResources().getDisplayMetrics()
+                unit, value, getResources().getDisplayMetrics()
         ));
     }
 
@@ -259,16 +378,21 @@ public final class HeatmapView extends View {
 
     private int desiredGridHeight() {
         return getPaddingTop() + getPaddingBottom()
+                + getMonthHeaderHeightPx()
                 + DAYS_PER_WEEK * cellSizePx + (DAYS_PER_WEEK - 1) * cellGapPx;
     }
 
-    private int leadingEmptySlots() {
-        return weeks * DAYS_PER_WEEK - days.length;
+    private int lastOccupiedSlot() {
+        return (weeks - 1) * DAYS_PER_WEEK + (endDayOfWeekIso - 1);
+    }
+
+    private int firstDaySlot() {
+        return lastOccupiedSlot() - (days.length - 1);
     }
 
     private int dayIndexAt(float x, float y) {
         float gridX = x - getPaddingLeft();
-        float gridY = y - getPaddingTop();
+        float gridY = y - getPaddingTop() - getMonthHeaderHeightPx();
         if (gridX < 0f || gridY < 0f) {
             return -1;
         }
@@ -287,7 +411,10 @@ public final class HeatmapView extends View {
         }
 
         int slot = column * DAYS_PER_WEEK + row;
-        int dayIndex = slot - leadingEmptySlots();
+        if (slot > lastOccupiedSlot()) {
+            return -1;
+        }
+        int dayIndex = slot - firstDaySlot();
         return dayIndex >= 0 && dayIndex < days.length ? dayIndex : -1;
     }
 
@@ -301,17 +428,67 @@ public final class HeatmapView extends View {
         for (Status day : days) {
             counts[day.ordinal()]++;
         }
-
-        String description = "Histórico de medicamentos: " + weeks
+        int showedUp = counts[Status.COMPLETED.ordinal()]
+                + counts[Status.RESCUE_COMPLETED.ordinal()]
+                + counts[Status.STARTED.ordinal()];
+        String heading = (accessibilityTitle == null || accessibilityTitle.trim().isEmpty())
+                ? getContext().getString(R.string.module_history_title)
+                : accessibilityTitle;
+        String description = heading + ": " + weeks
                 + (weeks == 1 ? " semana" : " semanas")
-                + ", em linhas de segunda a domingo e colunas do mais antigo ao mais recente. "
-                + "Dias informados: " + days.length + ". "
+                + ", de segunda a domingo. "
+                + showedUp + " dias em que você apareceu. "
                 + "Concluídos: " + counts[Status.COMPLETED.ordinal()]
+                + "; modo leve: " + counts[Status.RESCUE_COMPLETED.ordinal()]
                 + "; iniciados: " + counts[Status.STARTED.ordinal()]
-                + "; sem registro: " + counts[Status.NO_RECORD.ordinal()]
-                + "; não agendados: " + counts[Status.NOT_SCHEDULED.ordinal()] + ". "
-                + "Legenda: não agendado; sem registro; iniciado; concluído. "
-                + "Sem registro é neutro e não indica falha.";
+                + "; não deu hoje: " + counts[Status.SKIPPED.ordinal()]
+                + "; sem registro: " + counts[Status.NO_RECORD.ordinal()] + ".";
         setContentDescription(description);
+    }
+
+    private static final class WeekdayAxisView extends View {
+        private static final String[] INITIALS = {"S", "T", "Q", "Q", "S", "S", "D"};
+        private final HeatmapView heatmap;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int axisWidthPx;
+
+        WeekdayAxisView(Context context, HeatmapView heatmap) {
+            super(context);
+            this.heatmap = heatmap;
+            paint.setTextSize(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_SP, 10f, getResources().getDisplayMetrics()
+            ));
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setColor(context.getColor(R.color.color_text_secondary));
+            axisWidthPx = Math.round(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP, 18f, getResources().getDisplayMetrics()
+            ));
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int height = heatmap.getPaddingTop() + heatmap.getPaddingBottom()
+                    + heatmap.getMonthHeaderHeightPx()
+                    + DAYS_PER_WEEK * heatmap.getCellSizePx()
+                    + (DAYS_PER_WEEK - 1) * heatmap.getCellGapPx();
+            setMeasuredDimension(axisWidthPx, height);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            int stride = heatmap.getCellSizePx() + heatmap.getCellGapPx();
+            int headerHeight = heatmap.getMonthHeaderHeightPx();
+            Paint.FontMetrics fm = paint.getFontMetrics();
+            float textCenterOffset = -(fm.ascent + fm.descent) / 2f;
+            float centerX = axisWidthPx / 2f;
+            for (int row = 0; row < DAYS_PER_WEEK; row++) {
+                float cellCenterY = heatmap.getPaddingTop() + headerHeight
+                        + row * stride + heatmap.getCellSizePx() / 2f;
+                canvas.drawText(INITIALS[row], centerX, cellCenterY + textCenterOffset, paint);
+            }
+        }
     }
 }

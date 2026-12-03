@@ -10,6 +10,9 @@ import com.liroureminder.model.EvaluationType;
 
 import org.junit.Test;
 
+import java.util.Arrays;
+import java.util.List;
+
 public final class EvaluationMessageFactoryTest {
     @Test
     public void examMessagesUseRequiredPortugueseOpenings() {
@@ -67,6 +70,87 @@ public final class EvaluationMessageFactoryTest {
                         + "Comece revisando os conteúdos principais.",
                 message
         );
+    }
+
+    @Test
+    public void titleContainingSubjectAndTypeAvoidsRedundantPhrasing() {
+        Evaluation exam = new Evaluation(
+                1L, "Prova de Matemática", "Matemática", EvaluationType.EXAM,
+                1_000_000L, null, true, 0L
+        );
+        String future = EvaluationMessageFactory.create(exam, 7);
+        assertEquals(
+                "Faltam 7 dias para Prova de Matemática. "
+                        + "Comece revisando os conteúdos principais.",
+                future
+        );
+        assertFalse(future.contains("Matemática —"));
+        assertFalse(future.toLowerCase().contains("prova de prova"));
+
+        String tomorrow = EvaluationMessageFactory.create(exam, 1);
+        assertTrue(tomorrow, tomorrow.startsWith("É amanhã: Prova de Matemática."));
+    }
+
+    @Test
+    public void optionalOrBlankSubjectProducesCleanCopy() {
+        Evaluation work = new Evaluation(
+                1L, "Relatório trimestral", null, EvaluationType.WORK,
+                1_000_000L, "", true, 0L
+        );
+        String future = EvaluationMessageFactory.create(work, 5);
+        assertTrue(future, future.startsWith("Faltam 5 dias para o trabalho: Relatório trimestral."));
+        assertFalse(future.contains("—"));
+
+        String tomorrow = EvaluationMessageFactory.create(work, 1);
+        assertTrue(tomorrow, tomorrow.startsWith("É amanhã: trabalho — Relatório trimestral."));
+
+        Evaluation seminar = new Evaluation(
+                2L, "Seminário de Biologia", "   ", EvaluationType.SEMINAR,
+                1_000_000L, "", true, 0L
+        );
+        assertTrue(EvaluationMessageFactory.create(seminar, 3)
+                .startsWith("Faltam 3 dias para Seminário de Biologia."));
+    }
+
+    @Test
+    public void nextPendingMilestoneHintIsAppendedWhenAvailable() {
+        Evaluation seminar = new Evaluation(
+                1L, "Seminário de História", "", EvaluationType.SEMINAR,
+                1_000_000L, "", true, 0L
+        );
+        String withStep = EvaluationMessageFactory.create(seminar, 5, "Montar slides");
+        assertTrue(withStep, withStep.endsWith("Próximo passo: Montar slides."));
+
+        String alreadyPunctuated = EvaluationMessageFactory.create(seminar, 5, "Montar slides.");
+        assertFalse(alreadyPunctuated, alreadyPunctuated.endsWith(".."));
+        assertTrue(alreadyPunctuated, alreadyPunctuated.endsWith("Próximo passo: Montar slides."));
+
+        String withoutStep = EvaluationMessageFactory.create(seminar, 5, "   ");
+        assertFalse(withoutStep, withoutStep.contains("Próximo passo:"));
+    }
+
+    @Test
+    public void defaultMilestoneTemplatesCoverEveryEvaluationType() {
+        assertEquals(
+                Arrays.asList("Definir roteiro", "Montar slides", "Ensaiar apresentação"),
+                EvaluationMessageFactory.defaultMilestones(EvaluationType.SEMINAR)
+        );
+        assertEquals(
+                Arrays.asList("Revisar tópicos", "Fazer exercícios", "Revisão final"),
+                EvaluationMessageFactory.defaultMilestones(EvaluationType.EXAM)
+        );
+        assertEquals(
+                Arrays.asList("Estruturar pontos-chave", "Preparar apoio visual", "Treinar fala"),
+                EvaluationMessageFactory.defaultMilestones(EvaluationType.PRESENTATION)
+        );
+        assertEquals(
+                Arrays.asList("Dividir entregas", "Fazer primeira versão", "Revisar e finalizar"),
+                EvaluationMessageFactory.defaultMilestones(EvaluationType.WORK)
+        );
+        for (EvaluationType type : EvaluationType.values()) {
+            List<String> steps = EvaluationMessageFactory.defaultMilestones(type);
+            assertEquals(3, steps.size());
+        }
     }
 
     @Test

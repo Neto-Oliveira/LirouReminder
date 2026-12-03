@@ -154,7 +154,7 @@ public final class HomeScheduleHelper {
                 current.getScheduleRevision(),
                 nowWall,
                 nowElapsed,
-                MedicationAlarmScheduler.SNOOZE_DELAY_MILLIS,
+                scheduler.getSnoozeDelayMillis(),
                 nowWall - nowElapsed,
                 BootInfo.currentBootCount(context)
         );

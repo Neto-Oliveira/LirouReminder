@@ -16,6 +16,7 @@ import android.util.Log;
 
 import com.liroureminder.R;
 import com.liroureminder.model.Medication;
+import com.liroureminder.receivers.ModuleReminderReceiver;
 import com.liroureminder.receivers.ReminderReceiver;
 import com.liroureminder.ui.DoseFormatter;
 import com.liroureminder.ui.MainActivity;
@@ -95,11 +96,17 @@ public final class MedicationNotifier {
         Intent openIntent = new Intent(context, MainActivity.class);
         openIntent.setAction("com.liroureminder.action.OPEN_MEDICATION");
         openIntent.setData(Uri.parse("liroureminder://medication/" + medication.getId() + "/open"));
+        openIntent.putExtra(ModuleReminderReceiver.EXTRA_AREA, "MEDICATION");
         openIntent.putExtra(ReminderReceiver.EXTRA_MEDICATION_ID, medication.getId());
         openIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent contentIntent = PendingIntent.getActivity(
                 context, notificationId, openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        int snoozeMinutes = new ModuleSettings(context).getSnoozeMinutes();
+        String snoozeLabel = context.getString(
+                R.string.medication_action_snooze_minutes, snoozeMinutes
         );
 
         Notification notification = new Notification.Builder(context, area.getChannelId())
@@ -124,7 +131,7 @@ public final class MedicationNotifier {
                 ).build())
                 .addAction(new Notification.Action.Builder(
                         0,
-                        context.getString(R.string.notification_action_snooze),
+                        snoozeLabel,
                         createActionPendingIntent(
                                 medication, occurrenceScheduledFor, reminderScheduledFor, revision,
                                 ReminderReceiver.ACTION_SNOOZE

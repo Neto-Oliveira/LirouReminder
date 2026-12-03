@@ -7,6 +7,9 @@ public final class RoutineDayStatus {
     private final String occurrenceDate;
     private final boolean started;
     private final boolean completed;
+    private final boolean rescueCompleted;
+    private final boolean skipped;
+    private final boolean pausedByUser;
     private final PendingSnooze pendingSnooze;
 
     public RoutineDayStatus(
@@ -16,6 +19,19 @@ public final class RoutineDayStatus {
             boolean completed,
             PendingSnooze pendingSnooze
     ) {
+        this(activity, occurrenceDate, started, completed, false, false, false, pendingSnooze);
+    }
+
+    public RoutineDayStatus(
+            RoutineActivity activity,
+            String occurrenceDate,
+            boolean started,
+            boolean completed,
+            boolean rescueCompleted,
+            boolean skipped,
+            boolean pausedByUser,
+            PendingSnooze pendingSnooze
+    ) {
         this.activity = Objects.requireNonNull(activity, "Informe a atividade.");
         this.occurrenceDate = requireOccurrenceDate(occurrenceDate);
         if (pendingSnooze != null
@@ -23,11 +39,17 @@ public final class RoutineDayStatus {
                 || !occurrenceDate.equals(pendingSnooze.getOccurrenceDate()))) {
             throw new IllegalArgumentException("O adiamento pertence a outra ocorrência.");
         }
-        if (completed && pendingSnooze != null) {
-            throw new IllegalArgumentException("Uma atividade concluída não pode ter adiamento pendente.");
+        boolean terminal = completed || rescueCompleted || skipped || pausedByUser;
+        if (terminal && pendingSnooze != null) {
+            throw new IllegalArgumentException(
+                    "Uma atividade concluída, pausada ou pulada não pode ter adiamento pendente."
+            );
         }
         this.started = started;
         this.completed = completed;
+        this.rescueCompleted = rescueCompleted;
+        this.skipped = skipped;
+        this.pausedByUser = pausedByUser;
         this.pendingSnooze = pendingSnooze;
     }
 
@@ -47,12 +69,43 @@ public final class RoutineDayStatus {
         return completed;
     }
 
+    public boolean isRescueCompleted() {
+        return rescueCompleted;
+    }
+
+    public boolean isSkipped() {
+        return skipped;
+    }
+
+    public boolean isPausedByUser() {
+        return pausedByUser;
+    }
+
+    public boolean isDoneForDay() {
+        return completed || rescueCompleted;
+    }
+
+    public boolean isTerminal() {
+        return completed || rescueCompleted || skipped || pausedByUser;
+    }
+
     public boolean isSnoozed() {
         return pendingSnooze != null;
     }
 
     public PendingSnooze getPendingSnooze() {
         return pendingSnooze;
+    }
+
+    public boolean canNotifyStart() {
+        return !started && !isTerminal();
+    }
+
+    public boolean canNotifyFollowup(boolean followupAfterStartEnabled) {
+        if (isTerminal()) {
+            return false;
+        }
+        return !started || followupAfterStartEnabled;
     }
 
     public static final class PendingSnooze {
