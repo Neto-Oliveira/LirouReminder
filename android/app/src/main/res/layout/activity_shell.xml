@@ -106,4 +106,7 @@
             android:scaleType="centerInside"
             android:src="@drawable/ic_nav_settings" />
     </LinearLayout>
+
+    <!-- Full-screen interactive first-launch / replayable tutorial overlay -->
+    <include layout="@layout/overlay_onboarding" />
 </FrameLayout>

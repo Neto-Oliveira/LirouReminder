@@ -142,6 +142,77 @@
     <string name="settings_snooze_option">%1$d min</string>
     <string name="permission_warning_channels_disabled">Alguns canais de notificação estão desativados nas configurações do aparelho.</string>
     <string name="settings_theme_note">O tema claro ou escuro acompanha a configuração do aparelho.</string>
+    <string name="settings_tutorial_title">Tutorial interativo</string>
+    <string name="settings_tutorial_desc">Revise os gestos, lembretes e zoom do histórico quando quiser.</string>
+    <string name="settings_tutorial_action">Rever tutorial interativo</string>
+
+    <!-- Interactive First-Launch Onboarding -->
+    <string name="onboarding_tagline">Menos para lembrar. Mais clareza para o seu dia.</string>
+    <string name="onboarding_skip">Pular</string>
+    <string name="onboarding_skip_desc">Pular o tutorial inicial</string>
+    <string name="onboarding_back">Voltar</string>
+    <string name="onboarding_back_desc">Voltar para o passo anterior</string>
+    <string name="onboarding_continue">Continuar</string>
+    <string name="onboarding_start">Começar a usar</string>
+    <string name="onboarding_step_progress">Passo %1$d de %2$d</string>
+
+    <!-- Step 1: Module picker -->
+    <string name="onboarding_step1_title">Use só o que faz sentido agora</string>
+    <string name="onboarding_step1_body">Toque para ativar ou pausar cada área. Você pode mudar isso depois em Configurações.</string>
+    <string name="onboarding_module_medication_title">Medicação</string>
+    <string name="onboarding_module_medication_desc">Horários de doses com aviso claro e um toque para concluir.</string>
+    <string name="onboarding_module_routine_title">Rotina por dia</string>
+    <string name="onboarding_module_routine_desc">Atividades por dia da semana com primeiro passo e Modo leve.</string>
+    <string name="onboarding_module_evaluations_title">Avaliações</string>
+    <string name="onboarding_module_evaluations_desc">Provas e entregas divididas em passos menores ao longo dos dias.</string>
+    <string name="onboarding_module_state_on">Ativa</string>
+    <string name="onboarding_module_state_off">Oculta</string>
+    <string name="onboarding_module_min_one_hint">Mantenha pelo menos uma área ativa para continuar.</string>
+
+    <!-- Step 2: Stories swipe sandbox -->
+    <string name="onboarding_step2_title">Arraste para o lado como um Stories</string>
+    <string name="onboarding_step2_body">Deslize o cartão abaixo para esquerda ou direita e veja a barra de ícones surgir e sumir sozinha.</string>
+    <string name="onboarding_swipe_card_med_title">Medicação</string>
+    <string name="onboarding_swipe_card_med_desc">Próxima dose em destaque no topo do seu dia.</string>
+    <string name="onboarding_swipe_card_routine_title">Rotina por dia</string>
+    <string name="onboarding_swipe_card_routine_desc">Veja só as atividades previstas para hoje.</string>
+    <string name="onboarding_swipe_card_eval_title">Avaliações</string>
+    <string name="onboarding_swipe_card_eval_desc">Acompanhe provas e trabalhos sem correria.</string>
+    <string name="onboarding_swipe_prev_desc">Ver área anterior na demonstração</string>
+    <string name="onboarding_swipe_next_desc">Ver próxima área na demonstração</string>
+    <string name="onboarding_swipe_prompt">Arraste o cartão ou use as setas para testar</string>
+    <string name="onboarding_swipe_done">Pronto, é assim que você troca de área</string>
+
+    <!-- Step 3: One-tap Tomei + Check-in sandbox -->
+    <string name="onboarding_step3_title">Toque uma vez e fique tranquilo</string>
+    <string name="onboarding_step3_body">Experimente tocar em Tomei no exemplo abaixo para ver o que acontece depois do registro.</string>
+    <string name="onboarding_demo_med_label">PRÓXIMA DOSE</string>
+    <string name="onboarding_demo_med_done_label">CONCLUÍDA HOJE</string>
+    <string name="onboarding_demo_med_name">Vitamina D</string>
+    <string name="onboarding_demo_med_meta">1 cápsula · Todo dia</string>
+    <string name="onboarding_demo_med_time">08:00</string>
+    <string name="onboarding_demo_med_hint">Encerra a dose do dia e só libera novamente no próximo dia correto.</string>
+    <string name="onboarding_demo_med_reset">Testar de novo</string>
+    <string name="onboarding_demo_routine_pill">Na Rotina, você também conta com check-in de +30 min depois de começar e Modo leve para dias difíceis.</string>
+
+    <!-- Step 4: Guilt-free heatmap zoom sandbox -->
+    <string name="onboarding_step4_title">Veja sua constância no seu ritmo</string>
+    <string name="onboarding_step4_body">Use os botões − e + ou faça pinça no quadro para ampliar os quadrados e ver os dias do mês.</string>
+    <string name="onboarding_heatmap_calm_note">Cada dia em que você aparece conta. Sem cobrança por sequência zerada.</string>
+    <string name="onboarding_heatmap_days_visible">Números dos dias visíveis no quadro</string>
+    <string name="onboarding_heatmap_tap_hint">Toque em qualquer quadrado ou amplie até 150% para ver os números</string>
+    <string name="onboarding_heatmap_day_selected">Dia %1$d: %2$s</string>
+
+    <!-- Step 5: Ready + Notifications -->
+    <string name="onboarding_step5_title">Tudo pronto no seu aparelho</string>
+    <string name="onboarding_step5_body">Seus dados ficam só neste celular, sem conta e sem anúncios.</string>
+    <string name="onboarding_trust_offline_title">Privacidade local</string>
+    <string name="onboarding_trust_offline_desc">Tudo fica salvo apenas neste aparelho, funcionando mesmo sem internet.</string>
+    <string name="onboarding_trust_calm_title">No seu tempo</string>
+    <string name="onboarding_trust_calm_desc">Você pode ativar ou pausar áreas e rever este tutorial em Configurações.</string>
+    <string name="onboarding_notifications_enable">Ativar notificações</string>
+    <string name="onboarding_notifications_enabled">Notificações ativadas</string>
+
     <string name="delete_item_title">Excluir item</string>
     <string name="delete_item_message">Excluir %1$s? Os alarmes futuros serão cancelados e o histórico já registrado continua salvo.</string>
     <string name="state_value">Estado: %1$s</string>

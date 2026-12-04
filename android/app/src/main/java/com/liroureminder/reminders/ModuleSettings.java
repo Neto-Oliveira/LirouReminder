@@ -10,6 +10,7 @@ public final class ModuleSettings {
     public static final int DEFAULT_SNOOZE_MINUTES = 10;
     public static final int[] SUPPORTED_SNOOZE_MINUTES = {5, 10, 15, 30};
     public static final boolean DEFAULT_ROUTINE_FOLLOWUP_AFTER_START = true;
+    public static final boolean DEFAULT_ONBOARDING_COMPLETED = false;
 
     public enum Module {
         MEDICATION("medication_enabled"),
@@ -26,6 +27,7 @@ public final class ModuleSettings {
     private static final String PREFERENCES_NAME = "lirou_module_settings";
     private static final String KEY_ROUTINE_FOLLOWUP_AFTER_START = "routine_followup_after_start";
     private static final String KEY_SNOOZE_MINUTES = "snooze_minutes";
+    private static final String KEY_ONBOARDING_COMPLETED = "onboarding_completed";
 
     private final SharedPreferences preferences;
 
@@ -34,6 +36,10 @@ public final class ModuleSettings {
         Context applicationContext = context.getApplicationContext();
         Context safeContext = applicationContext == null ? context : applicationContext;
         preferences = safeContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE);
+    }
+
+    ModuleSettings(SharedPreferences preferences) {
+        this.preferences = Objects.requireNonNull(preferences, "Informe as preferências.");
     }
 
     public boolean isEnabled(Module module) {
@@ -100,6 +106,53 @@ public final class ModuleSettings {
 
     public long getSnoozeDelayMillis() {
         return snoozeDelayMillis(getSnoozeMinutes());
+    }
+
+    /** Indica se o tutorial interativo inicial já foi concluído ou pulado pelo usuário. */
+    public boolean hasCompletedOnboarding() {
+        return preferences.getBoolean(KEY_ONBOARDING_COMPLETED, DEFAULT_ONBOARDING_COMPLETED);
+    }
+
+    public void setOnboardingCompleted(boolean completed) {
+        preferences.edit().putBoolean(KEY_ONBOARDING_COMPLETED, completed).apply();
+    }
+
+    /** Conta quantos módulos principais estão ativos no conjunto informado. */
+    public static int countEnabledModules(
+            boolean medicationEnabled, boolean routineEnabled, boolean evaluationsEnabled
+    ) {
+        int count = 0;
+        if (medicationEnabled) count++;
+        if (routineEnabled) count++;
+        if (evaluationsEnabled) count++;
+        return count;
+    }
+
+    /** Garante que pelo menos um módulo permaneça ativo ao desmarcar uma área no tutorial. */
+    public static boolean canDisableModule(
+            boolean medicationEnabled,
+            boolean routineEnabled,
+            boolean evaluationsEnabled,
+            Module target
+    ) {
+        Objects.requireNonNull(target, "Informe o módulo.");
+        boolean currentlyEnabled;
+        switch (target) {
+            case MEDICATION:
+                currentlyEnabled = medicationEnabled;
+                break;
+            case ROUTINE:
+                currentlyEnabled = routineEnabled;
+                break;
+            case EVALUATIONS:
+            default:
+                currentlyEnabled = evaluationsEnabled;
+                break;
+        }
+        if (!currentlyEnabled) {
+            return true;
+        }
+        return countEnabledModules(medicationEnabled, routineEnabled, evaluationsEnabled) > 1;
     }
 
     public static boolean isSupportedSnoozeMinutes(int minutes) {

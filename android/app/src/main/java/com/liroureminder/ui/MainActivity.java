@@ -104,6 +104,7 @@ public final class MainActivity extends Activity {
     private HistoryController historyController;
     private SettingsController settingsController;
     private AreaNavigationController areaNavigation;
+    private OnboardingOverlayController onboardingController;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -120,7 +121,11 @@ public final class MainActivity extends Activity {
         bindViews();
         applySystemBarInsets();
         initializeModules();
-        requestNotificationPermissionIfNeeded();
+        if (!moduleSettings.hasCompletedOnboarding()) {
+            onboardingController.show(false);
+        } else {
+            requestNotificationPermissionIfNeeded();
+        }
     }
 
     private void initializeModules() {
@@ -206,29 +211,59 @@ public final class MainActivity extends Activity {
                         moduleSettings.setSnoozeMinutes(minutes);
                     }
                 },
-                () -> {
-                    areaNavigation.refresh();
-                    updatePermissionWarnings();
-                    updateHeroSnoozeLabel();
-                    routineController.refresh();
-                    historyController.refresh();
-                    ReminderExecution.execute(() -> {
-                        synchronized (ReminderExecution.LOCK) {
-                            SystemEventsReceiver.reconcile(
-                                    getApplicationContext(), ReconcileReason.RESUME
-                            );
+                new SettingsController.Listener() {
+                    @Override
+                    public void onSettingsChanged() {
+                        applySettingsAndReconcile();
+                    }
+
+                    @Override
+                    public void onReplayTutorialRequested() {
+                        if (onboardingController != null) {
+                            onboardingController.show(true);
                         }
-                        runOnUiThread(() -> {
-                            if (!isFinishing() && !isDestroyed()) {
-                                refreshArea(areaNavigation.getCurrentArea());
-                            }
-                        });
-                    });
+                    }
+                }
+        );
+        onboardingController = new OnboardingOverlayController(
+                this,
+                moduleSettings,
+                new OnboardingOverlayController.Listener() {
+                    @Override
+                    public void onOnboardingDismissed(boolean modulesChanged) {
+                        settingsController.refresh();
+                        applySettingsAndReconcile();
+                    }
+
+                    @Override
+                    public void onRequestNotificationPermission() {
+                        requestNotificationPermissionIfNeeded();
+                    }
                 }
         );
         areaNavigation.refresh();
         updateHeroSnoozeLabel();
         handleAreaIntent(getIntent());
+    }
+
+    private void applySettingsAndReconcile() {
+        areaNavigation.refresh();
+        updatePermissionWarnings();
+        updateHeroSnoozeLabel();
+        routineController.refresh();
+        historyController.refresh();
+        ReminderExecution.execute(() -> {
+            synchronized (ReminderExecution.LOCK) {
+                SystemEventsReceiver.reconcile(
+                        getApplicationContext(), ReconcileReason.RESUME
+                );
+            }
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) {
+                    refreshArea(areaNavigation.getCurrentArea());
+                }
+            });
+        });
     }
 
     private void bindHeaderIndicatorShortcuts() {
@@ -272,6 +307,9 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         updatePermissionWarnings();
+        if (onboardingController != null) {
+            onboardingController.onNotificationPermissionUpdated();
+        }
         updateHeroSnoozeLabel();
         areaNavigation.refresh();
         refreshArea(AppArea.ROUTINE);
@@ -281,7 +319,19 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (onboardingController != null && onboardingController.handleBackPressed()) {
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onDestroy() {
+        if (onboardingController != null) {
+            onboardingController.destroy();
+        }
         if (areaNavigation != null) {
             areaNavigation.destroy();
         }
@@ -1570,6 +1620,9 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == NOTIFICATION_PERMISSION_REQUEST) {
             updatePermissionWarnings();
+            if (onboardingController != null) {
+                onboardingController.onNotificationPermissionUpdated();
+            }
         }
     }
 

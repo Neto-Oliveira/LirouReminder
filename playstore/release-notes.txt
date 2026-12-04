@@ -1,5 +1,5 @@
-LirouReminder 0.5.1
+LirouReminder 0.5.2
 
-- Correção do botão Tomei: ao registrar a dose do dia, o botão muda para Concluído e fica travado até a próxima dose ou dia programado, evitando registros duplicados;
-- Novo zoom na grade do Histórico (pinça e botões -, 100%, +) com exibição dos dias do mês ao ampliar e alto contraste nos temas claro e escuro;
+- Novo tutorial interativo na primeira abertura: conheça em 5 passos rápidos como deslizar entre abas, escolher quais módulos usar e registrar sua medicação, rotina e avaliações;
+- Botão em Ajustes para rever o tutorial quando quiser, sem alterar nenhum dado salvo;
 - Melhorias de estabilidade e polimento visual.

@@ -1,6 +1,7 @@
 package com.liroureminder.ui;
 
 import android.app.Activity;
+import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -24,6 +25,9 @@ public final class SettingsController {
 
     public interface Listener {
         void onSettingsChanged();
+
+        default void onReplayTutorialRequested() {
+        }
     }
 
     private final Activity activity;
@@ -79,6 +83,10 @@ public final class SettingsController {
                 listener.onSettingsChanged();
             }
         });
+        View replayTutorialBtn = activity.findViewById(R.id.settings_btn_replay_tutorial);
+        if (replayTutorialBtn != null) {
+            replayTutorialBtn.setOnClickListener(v -> listener.onReplayTutorialRequested());
+        }
         refresh();
     }
 

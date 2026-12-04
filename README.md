@@ -2,7 +2,7 @@
 
 Aplicativo Android local para organizar medicação, rotina por dia da semana, provas e avaliações em um só lugar, no seu ritmo.
 
-> Status: em desenvolvimento. A versão 0.5.1 reúne Medicação com trava diária no botão **Tomei**, Rotina com acompanhamento de 30 minutos e Modo leve, Avaliações com micro-etapas, Histórico unificado estilo grade semanal com zoom interativo e navegação horizontal estilo Stories.
+> Status: em desenvolvimento. A versão 0.5.2 reúne tutorial interativo na primeira abertura, Medicação com trava diária no botão **Tomei**, Rotina com acompanhamento de 30 minutos e Modo leve, Avaliações com micro-etapas, Histórico unificado estilo grade semanal com zoom interativo e navegação horizontal estilo Stories.
 
 ## Sobre o projeto
 
@@ -24,8 +24,9 @@ python -m http.server 8000 --directory docs
 
 Depois, acesse `http://localhost:8000`.
 
-## Funcionalidades da versão 0.5.1
+## Funcionalidades da versão 0.5.2
 
+- **Tutorial interativo na primeira abertura**: guia em 5 passos que apresenta a navegação por gestos, permite escolher quais módulos ativar e explica cada área, com opção de rever o tutorial a qualquer momento em Ajustes;
 - **Navegação horizontal estilo Stories**: arraste 1:1 entre Medicação, Rotina, Avaliações, Histórico e Configurações com indicador flutuante de ícones que aparece ao navegar e se recolhe automaticamente;
 - **Medicação completa**: cadastro com nome, dose e unidade (comprimido, cápsula, ml ou gotas), intervalos em horas, horários fixos, dias da semana, quinzenal, mensal e duração opcional, com cartão de próxima dose, lista de hoje, trava diária ao confirmar (**Tomei** → **Concluído**) e ações na notificação;
 - **Rotina independente por dia da semana**: atividades separadas de segunda a domingo (com opção de copiar para outros dias), primeiro passo opcional, **Modo leve** (versão mínima para dias difíceis) e ações de um toque no aplicativo e na notificação (**Comecei**, **Modo leve**, **Concluí**, **Adiar** e **Não deu hoje**);
@@ -41,7 +42,7 @@ O diretório `android/` contém o aplicativo nativo em Java (Android SDK puro, z
 Configuração de build:
 
 - `minSdk 26` e `targetSdk 36`;
-- `versionCode 6` e `versionName 0.5.1`;
+- `versionCode 7` e `versionName 0.5.2`;
 - APK para download direto e AAB para a Play Store;
 - Assinatura de release configurada por `android/keystore.properties`, arquivo ignorado pelo Git;
 - Ferramentas locais em `.tooling/`, também ignoradas pelo Git.
@@ -80,7 +81,7 @@ A área de download do site consulta a versão pública mais recente do GitHub R
 
 Enquanto não houver uma release com APK, o botão permanecerá desabilitado com a indicação **APK em breve**. Nenhum arquivo de instalação fictício é disponibilizado.
 
-Para publicar uma atualização, crie uma release no repositório, use uma tag de versão como `v0.5.1`, descreva as novidades e anexe o APK. Não é necessário alterar o HTML a cada atualização. Pacotes `.apk` e `.aab` não devem ser commitados; o canal de distribuição é o GitHub Releases.
+Para publicar uma atualização, crie uma release no repositório, use uma tag de versão como `v0.5.2`, descreva as novidades e anexe o APK. Não é necessário alterar o HTML a cada atualização. Pacotes `.apk` e `.aab` não devem ser commitados; o canal de distribuição é o GitHub Releases.
 
 ## Estrutura
 
